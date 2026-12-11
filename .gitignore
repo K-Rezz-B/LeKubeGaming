@@ -1,0 +1,28 @@
+# Dépendances et artefacts
+node_modules/
+public/js/
+coverage/
+*.tsbuildinfo
+
+# Base de données locale (contient pseudos et scores)
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Secrets et environnement local
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Outils / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+npm-debug.log*
+
+# Cache npm de la CI
+.npm/

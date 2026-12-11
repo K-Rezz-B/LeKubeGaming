@@ -1,0 +1,15 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "leaderboard",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--env-file-if-exists=.env", "src/server.ts"],
+      "env": {
+        "PORT": "3100",
+        "DATA_FILE": "./data/preview.json"
+      },
+      "port": 3100
+    }
+  ]
+}

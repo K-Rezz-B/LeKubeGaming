@@ -1,0 +1,83 @@
+import { periodRange, shiftPeriod, type IsoDate, type Period } from '../domain/dates.ts';
+import { forbidden, notFound } from '../domain/errors.ts';
+import { computeStandings, type Standings } from '../domain/leaderboard.ts';
+import { UniqueViolation, type Group, type Store, type User } from '../repositories/store.ts';
+import { newInviteCode } from './auth.ts';
+
+const MAX_CODE_ATTEMPTS = 5;
+
+/** Réessaie en cas (très improbable) de collision du code d'invitation. */
+async function withFreshCode<T>(fn: (code: string) => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fn(newInviteCode());
+    } catch (err) {
+      if (!(err instanceof UniqueViolation) || attempt >= MAX_CODE_ATTEMPTS) throw err;
+    }
+  }
+}
+
+export function createGroup(store: Store, owner: User, name: string, now: Date): Promise<Group> {
+  return withFreshCode((code) => store.createGroup(name, owner.id, code, now.toISOString()));
+}
+
+export async function requireMembership(store: Store, groupId: number, user: User): Promise<Group> {
+  const group = await store.findGroupForMember(groupId, user.id);
+  if (!group) throw notFound('Groupe');
+  return group;
+}
+
+export async function regenerateInvite(store: Store, groupId: number, user: User): Promise<Group> {
+  const group = await requireMembership(store, groupId, user);
+  if (group.ownerId !== user.id) throw forbidden('Seul le créateur du groupe peut changer le lien d’invitation.');
+  const inviteCode = await withFreshCode(async (code) => {
+    await store.setInviteCode(group.id, code);
+    return code;
+  });
+  return { ...group, inviteCode };
+}
+
+export async function joinByInvite(store: Store, inviteCode: string, user: User, now: Date): Promise<Group> {
+  const group = await store.findGroupByInvite(inviteCode);
+  if (!group) throw notFound('Lien d’invitation');
+  await store.addMember(group.id, user.id, now.toISOString());
+  return requireMembership(store, group.id, user);
+}
+
+export interface LeaderboardView extends Standings {
+  period: Period;
+  anchor: IsoDate;
+  start: IsoDate | null;
+  end: IsoDate | null;
+  previous: IsoDate | null;
+  /** null quand la période suivante est entièrement dans le futur. */
+  next: IsoDate | null;
+  members: User[];
+}
+
+export async function getLeaderboard(
+  store: Store,
+  groupId: number,
+  user: User,
+  period: Period,
+  anchor: IsoDate,
+  today: IsoDate,
+): Promise<LeaderboardView> {
+  const group = await requireMembership(store, groupId, user);
+  const { start, end } = periodRange(period, anchor);
+  const [members, scores] = await Promise.all([
+    store.listMembers(group.id),
+    store.listGroupScores(group.id, start, end),
+  ]);
+  const next = shiftPeriod(period, anchor, 1);
+  return {
+    ...computeStandings(members, scores),
+    period,
+    anchor,
+    start: period === 'all' ? null : start,
+    end: period === 'all' ? null : end,
+    previous: shiftPeriod(period, anchor, -1),
+    next: next !== null && periodRange(period, next).start <= today ? next : null,
+    members,
+  };
+}

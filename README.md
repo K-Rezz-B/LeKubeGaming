@@ -1,0 +1,108 @@
+# Le Kube Gaming · Leaderboard
+
+Classement entre collègues des jeux quotidiens **Extraplot**, **Flagle**, **Globle**, **Fermi**, **Roadle**,
+**DailyGeo Pays** et **Bordivide** : chacun colle le texte « Partager » de son jeu, l'app le reconnaît, le
+convertit en points (0-100 par jeu) et affiche le classement du groupe par jour, semaine, mois ou depuis le début. On
+invite les autres avec un lien de partage.
+
+L'app tourne sur **ton PC** ; tes collègues s'y connectent par le réseau local. Les données sont dans un simple fichier
+JSON (`data/leaderboard.json`).
+
+## Démarrer
+
+Prérequis : **Node.js 24+** (exécute le TypeScript directement, sans compilation côté serveur).
+
+```bash
+npm ci            # 1. installer
+npm run build     # 2. compiler le front (web/src → public/js)
+npm start         # 3. lancer
+```
+
+Au démarrage, la ligne de log `leaderboard démarré` liste dans `urls` les adresses à utiliser, par exemple
+`http://localhost:3000` pour toi et `http://192.168.1.42:3000` pour tes collègues.
+
+## Partager avec les collègues
+
+1. Lance `npm start` et garde la fenêtre ouverte : l'app s'arrête quand tu la fermes ou que le PC se met en veille.
+2. Au premier lancement, Windows demande d'autoriser **Node.js** dans le pare-feu : coche **réseaux privés** et
+   autorise. (Si tu as refusé : Pare-feu Windows → « Autoriser une application » → Node.js.)
+3. Ouvre `http://localhost:3000`, choisis ton pseudo, crée ton groupe.
+4. Copie le **lien d'invitation** affiché dans l'app et envoie-le : il contient déjà ton adresse réseau si tu as ouvert
+   l'app via cette adresse (ex. `http://192.168.1.42:3000/join/…`). Ouvre l'app via l'adresse réseau avant de copier
+   le lien, sinon il pointera sur `localhost`, qui ne marche que chez toi.
+
+⚠️ Sur un réseau d'entreprise, le pare-feu ou l'isolation des postes peut bloquer les connexions entrantes même avec
+l'autorisation Windows : si tes collègues n'arrivent pas à se connecter, c'est à voir avec l'IT.
+
+En HTTP sur le réseau local, les navigateurs n'autorisent pas la lecture du presse-papiers : le bouton « Coller » est
+masqué chez les collègues, ils collent avec **Ctrl+V** (la copie du lien d'invitation fonctionne).
+
+## Vérifier
+
+```bash
+npm run verify    # format:check + lint (tsc) + build + tests — la même commande que la CI
+```
+
+## Utilisation
+
+1. Choisir un pseudo (pas de mot de passe), créer ou rejoindre un groupe.
+2. Après chaque partie, coller le texte de partage (un ou plusieurs jeux d'un coup) → aperçu des points → **Valider**.
+3. Autre appareil : menu → « Connecter un autre appareil » → ouvrir le lien (usage unique, 1 h) sur le téléphone.
+
+### Barème (modifiable dans `src/domain/games.ts`, appliqué rétroactivement)
+
+| Jeu           | Métrique        | Points                                                     |
+| ------------- | --------------- | ---------------------------------------------------------- |
+| Extraplot     | score / 5 000   | `score / 50` → 2 491 = 50                                  |
+| Flagle        | essais sur 6    | 1/6 = 100, 2/6 = 83, … 6/6 = 17, X = 0                     |
+| Globle        | nombre d'essais | `100 − 5 × (essais − 1)` → 6 = 75, 21+ = 0                 |
+| Fermi         | écart moyen (×) | `100 × (1 − log10(écart))` → 1.28× = 89, ×2 = 70           |
+| Roadle        | km parcourus    | `100 × km / km du trajet` → 378 / 801 = 47                 |
+| DailyGeo Pays | nombre d'essais | `100 × (9 − essais) / 8` → 2 = 88, 9+ = 0, réponse vue = 0 |
+| Bordivide     | score / 6 000   | `score / 60` → 4 170 = 70                                  |
+
+Le classement général additionne les points ; à points égaux dans un jeu, la métrique brute départage.
+
+## Données
+
+- Tout est dans `data/leaderboard.json` (lisible, indenté). **Sauvegarder = copier ce fichier.**
+- Le fichier est réécrit en entier à chaque enregistrement, de façon atomique (fichier temporaire puis renommage) :
+  une coupure ne laisse jamais un fichier à moitié écrit.
+- Si le fichier est corrompu, l'app refuse de démarrer **sans le modifier** et indique le problème.
+- Ne pas modifier le fichier pendant que l'app tourne : elle garde les données en mémoire et écraserait la modification.
+
+## Structure
+
+| Dossier / fichier           | Rôle                                                                  |
+| --------------------------- | --------------------------------------------------------------------- |
+| `src/server.ts`             | Démarrage : config → données → app → écoute, affiche les URL à donner |
+| `src/build-app.ts`          | Fastify : routes, en-têtes de sécurité, gestion d'erreurs unique      |
+| `src/config.ts`             | Variables d'environnement validées (Zod) au démarrage                 |
+| `src/domain/`               | Métier pur : parseurs + barème (`games.ts`), dates, classement        |
+| `src/services/`             | Cas d'usage : sessions, groupes/invitations, scores                   |
+| `src/repositories/store.ts` | Seul accès aux données (fichier JSON)                                 |
+| `src/routes/`               | Endpoints HTTP minces + validation des entrées                        |
+| `web/src/`                  | Front TypeScript sans framework (compilé dans `public/js/`)           |
+| `public/`                   | `index.html`, `styles.css`, icône                                     |
+| `tests/`                    | Tests `node:test` : parseurs, classement, données, parcours API       |
+
+## Hypothèses à connaître
+
+- **Flagle, Fermi et Roadle** ne donnent qu'un numéro de puzzle : la date est déduite d'un ancrage (`#1716`,
+  `No. 122` et `n°11` = 2026-11-25) dans `PUZZLE_ANCHORS` (`src/domain/games.ts`). Si un jour les
+  dates semblent décalées, corriger l'ancrage.
+- Un résultat est accepté jusqu'à **7 jours** après le puzzle, et refusé s'il est daté du futur (au-delà de J+1).
+- « Aujourd'hui » et le découpage semaine (lundi → dimanche) / mois suivent `APP_TIMEZONE` (Europe/Paris par défaut).
+- **Roadle** : seule l'édition France (arrivée à Paris) est acceptée, les autres pays ont leur propre numérotation. Les
+  routes rejouées (« rejouée ») sont refusées, comme dans le jeu (hors classement).
+- **DailyGeo Pays** : la date vient du lien (`?s=countries-AAAAMMJJ-…`), qui doit donc être collé avec le texte. Le
+  barème reprend celui de la ligue DailyGeo (8 pts au 1er essai, −1 par essai) ramené sur 100. Le mode Capitales n'est
+  pas pris en compte.
+- Les pseudos sont uniques (insensible à la casse).
+
+## Pas encore fait (volontairement)
+
+- **HTTPS** : l'app est en HTTP sur le réseau local (suffisant entre collègues, pas fait pour Internet).
+- **Récupération de compte** : sans appareil connecté ni lien de connexion, un pseudo perdu ne se récupère pas.
+- Limitation de débit (anti-abus), quitter un groupe / exclure un membre, renommer un pseudo.
+- Lancement automatique au démarrage du PC.

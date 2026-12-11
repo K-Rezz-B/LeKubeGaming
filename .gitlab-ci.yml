@@ -1,0 +1,13 @@
+# Une seule définition du build : la CI appelle exactement `npm run verify`.
+stages: [verify]
+
+verify:
+  stage: verify
+  image: node:24-alpine
+  cache:
+    key:
+      files: [package-lock.json]
+    paths: [.npm/]
+  script:
+    - npm ci --cache .npm --prefer-offline
+    - npm run verify
