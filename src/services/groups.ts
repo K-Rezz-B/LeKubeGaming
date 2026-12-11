@@ -1,7 +1,7 @@
 import { periodRange, shiftPeriod, type IsoDate, type Period } from '../domain/dates.ts';
 import { forbidden, notFound } from '../domain/errors.ts';
 import { computeStandings, type Standings } from '../domain/leaderboard.ts';
-import { UniqueViolation, type Group, type Store, type User } from '../repositories/store.ts';
+import { UniqueViolation, type Group, type Repository, type User } from '../repositories/store.ts';
 import { newInviteCode } from './auth.ts';
 
 const MAX_CODE_ATTEMPTS = 5;
@@ -17,17 +17,17 @@ async function withFreshCode<T>(fn: (code: string) => Promise<T>): Promise<T> {
   }
 }
 
-export function createGroup(store: Store, owner: User, name: string, now: Date): Promise<Group> {
+export function createGroup(store: Repository, owner: User, name: string, now: Date): Promise<Group> {
   return withFreshCode((code) => store.createGroup(name, owner.id, code, now.toISOString()));
 }
 
-export async function requireMembership(store: Store, groupId: number, user: User): Promise<Group> {
+export async function requireMembership(store: Repository, groupId: number, user: User): Promise<Group> {
   const group = await store.findGroupForMember(groupId, user.id);
   if (!group) throw notFound('Groupe');
   return group;
 }
 
-export async function regenerateInvite(store: Store, groupId: number, user: User): Promise<Group> {
+export async function regenerateInvite(store: Repository, groupId: number, user: User): Promise<Group> {
   const group = await requireMembership(store, groupId, user);
   if (group.ownerId !== user.id) throw forbidden('Seul le créateur du groupe peut changer le lien d’invitation.');
   const inviteCode = await withFreshCode(async (code) => {
@@ -37,7 +37,7 @@ export async function regenerateInvite(store: Store, groupId: number, user: User
   return { ...group, inviteCode };
 }
 
-export async function joinByInvite(store: Store, inviteCode: string, user: User, now: Date): Promise<Group> {
+export async function joinByInvite(store: Repository, inviteCode: string, user: User, now: Date): Promise<Group> {
   const group = await store.findGroupByInvite(inviteCode);
   if (!group) throw notFound('Lien d’invitation');
   await store.addMember(group.id, user.id, now.toISOString());
@@ -56,7 +56,7 @@ export interface LeaderboardView extends Standings {
 }
 
 export async function getLeaderboard(
-  store: Store,
+  store: Repository,
   groupId: number,
   user: User,
   period: Period,

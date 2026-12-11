@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "le-kube-gaming-leaderboard",
   "version": "0.1.0",
   "private": true,
@@ -16,7 +16,11 @@
     "test": "node --test tests/*.test.ts",
     "format": "prettier -w .",
     "format:check": "prettier --check .",
-    "verify": "npm run format:check && npm run lint && npm run build && npm test"
+    "verify": "npm run format:check && npm run lint && npm run build && npm test",
+    "build:server": "tsc -p tsconfig.build.json",
+    "build:vercel": "node scripts/db-migrate.ts && npm run build:server && npm run build",
+    "db:migrate": "node --env-file-if-exists=.env scripts/db-migrate.ts",
+    "db:import": "node --env-file-if-exists=.env scripts/db-import.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

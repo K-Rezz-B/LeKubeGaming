@@ -25,6 +25,11 @@ const ConfigSchema = z.object({
     .trim()
     .default('Europe/Paris')
     .refine(isValidTimeZone, { error: 'fuseau horaire IANA inconnu (ex. Europe/Paris)' }),
+  /**
+   * Base Postgres (Neon) de la version en ligne. Absente = fichier JSON `DATA_FILE` (usage sur le réseau local).
+   * Secret : ne jamais la journaliser.
+   */
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }).optional(),
   /** true uniquement derrière un reverse proxy HTTPS (cookie de session en Secure). */
   TRUST_PROXY: z.stringbool().default(false),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),

@@ -63,6 +63,8 @@ const DataSchema = z.object({
 });
 
 type Data = z.infer<typeof DataSchema>;
+/** Contenu complet du fichier, pour l'import vers Postgres (scripts/db-import.ts). */
+export type DataSnapshot = Data;
 type ScoreRecord = Data['scores'][number];
 
 const emptyData = (): Data => ({
@@ -190,6 +192,11 @@ export class Store {
       });
     }
     return new Store(file, parsed.data);
+  }
+
+  /** Copie de toutes les données (import vers Postgres). */
+  snapshot(): DataSnapshot {
+    return structuredClone(this.#data);
   }
 
   /** Attend la fin des écritures en cours. */
@@ -371,3 +378,31 @@ export class Store {
     return true;
   }
 }
+
+/**
+ * Contrat d'accès aux données utilisé par les services et les routes. Deux implémentations :
+ * `Store` (fichier JSON, PC du réseau local et tests) et `PgStore` (Postgres Neon, version en ligne).
+ */
+export type Repository = Pick<
+  Store,
+  | 'close'
+  | 'ping'
+  | 'createUser'
+  | 'createSession'
+  | 'findUserBySession'
+  | 'deleteSession'
+  | 'createLoginLink'
+  | 'consumeLoginLink'
+  | 'createGroup'
+  | 'listGroupsOf'
+  | 'findGroupForMember'
+  | 'findGroupByInvite'
+  | 'addMember'
+  | 'setInviteCode'
+  | 'listMembers'
+  | 'insertScore'
+  | 'hasScore'
+  | 'listGroupScores'
+  | 'listUserScores'
+  | 'deleteScore'
+>;

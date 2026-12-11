@@ -1,7 +1,8 @@
 import { networkInterfaces } from 'node:os';
 import { buildApp } from './build-app.ts';
 import { ConfigError, loadConfig, type Config } from './config.ts';
-import { DataFileError, Store } from './repositories/store.ts';
+import { PgStore } from './repositories/pg-store.ts';
+import { DataFileError, Store, type Repository } from './repositories/store.ts';
 
 /** Arrête le processus avec un message lisible (avant que le logger n'existe). */
 function fail(message: string): never {
@@ -38,7 +39,9 @@ function shareUrls(host: string, port: number): string[] {
 }
 
 const config = loadConfigOrExit();
-const store = await openStoreOrExit(config.DATA_FILE);
+const store: Repository = config.DATABASE_URL
+  ? new PgStore(config.DATABASE_URL)
+  : await openStoreOrExit(config.DATA_FILE);
 const app = await buildApp({ config, store, clock: () => new Date() });
 
 let shuttingDown = false;
@@ -59,7 +62,11 @@ process.once('SIGTERM', (signal) => void shutdown(signal));
 try {
   await app.listen({ host: config.HOST, port: config.PORT });
   app.log.info(
-    { urls: shareUrls(config.HOST, config.PORT), dataFile: config.DATA_FILE, timezone: config.APP_TIMEZONE },
+    {
+      urls: shareUrls(config.HOST, config.PORT),
+      storage: config.DATABASE_URL ? 'postgres' : config.DATA_FILE,
+      timezone: config.APP_TIMEZONE,
+    },
     'leaderboard démarré',
   );
 } catch (err) {

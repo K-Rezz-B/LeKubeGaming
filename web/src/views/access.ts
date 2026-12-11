@@ -1,50 +1,65 @@
 import { api } from '../api.js';
 import type { Ctx } from '../context.js';
-import { errorText, h, mount, toast } from '../dom.js';
+import { busy, errorText, h, haptic, mount, toast } from '../dom.js';
+import { kube, type Mood } from '../icons.js';
 import { gameChips, nameForm } from './home.js';
-import { brand } from './layout.js';
+import { topbar } from './layout.js';
 
-function page(...content: Node[]): HTMLElement {
-  return h('main', { class: 'center' }, h('section', { class: 'card hero' }, brand(), ...content));
+function page(ctx: Ctx, ...content: Node[]): HTMLElement[] {
+  return [topbar(ctx), h('main', { class: 'center' }, h('section', { class: 'card narrow' }, ...content))];
 }
 
-function failure(ctx: Ctx, title: string, message: string): void {
+/** Écran d'échec ou de page introuvable : mascotte, explication, sortie. */
+export function renderProblem(ctx: Ctx, options: { mood: Mood; title: string; text: string; action?: Node }): void {
+  document.title = `${options.title} · Le Kube`;
   mount(
     ctx.root,
-    page(
-      h('h1', null, title),
-      h('p', { class: 'muted' }, message),
-      h('a', { class: 'button primary', href: '/', 'data-link': true }, 'Retour à l’accueil'),
+    ...page(
+      ctx,
+      kube(options.mood, 96),
+      h('h1', { class: 'page-title' }, options.title),
+      h('p', { class: 'muted' }, options.text),
+      options.action ?? h('a', { class: 'btn primary', href: '/', 'data-link': true }, 'Retour à l’accueil'),
     ),
   );
 }
 
-/** /join/:code — aperçu du groupe puis adhésion (avec création du pseudo si besoin). */
+/** /join/:code : aperçu du groupe puis adhésion (avec création du pseudo si besoin). */
 export async function renderJoin(ctx: Ctx, code: string): Promise<void> {
+  mount(
+    ctx.root,
+    ...page(ctx, h('p', { class: 'loading' }, h('span', { class: 'spinner' }), 'Ouverture de l’invitation…')),
+  );
   let group: { name: string; memberCount: number };
   try {
     ({ group } = await api.invite(code));
   } catch (err) {
-    failure(
-      ctx,
-      'Lien d’invitation invalide',
-      `${errorText(err)} Demande un nouveau lien à la personne qui t’a invité·e.`,
-    );
+    renderProblem(ctx, {
+      mood: 'lost',
+      title: 'Invitation introuvable',
+      text: `${errorText(err)}. Demande un nouveau lien à la personne qui t’a invité.`,
+    });
     return;
   }
 
   const join = async (): Promise<void> => {
     const { group: joined } = await api.join(code);
     await ctx.refreshMe();
-    toast(`Bienvenue dans « ${joined.name} » !`);
+    haptic('success');
+    toast(`Bienvenue dans « ${joined.name} »`);
     ctx.navigate(`/g/${joined.id}`, { replace: true });
   };
 
+  document.title = `Rejoindre ${group.name} · Le Kube`;
   const me = ctx.me;
   const intro = [
     h('p', { class: 'eyebrow' }, 'Invitation'),
-    h('h1', null, `Rejoins « ${group.name} »`),
-    h('p', { class: 'muted' }, `${group.memberCount} joueur${group.memberCount > 1 ? 's' : ''} déjà dans le groupe.`),
+    h('h1', { class: 'page-title' }, `Rejoins « ${group.name} »`),
+    h(
+      'p',
+      { class: 'muted' },
+      `${group.memberCount} joueur${group.memberCount > 1 ? 's' : ''} déjà dans le groupe. Les points se comptent sur ces jeux :`,
+    ),
     gameChips(ctx),
   ];
 
@@ -52,49 +67,54 @@ export async function renderJoin(ctx: Ctx, code: string): Promise<void> {
     const error = h('p', { class: 'form-error', role: 'alert' });
     const button = h(
       'button',
-      {
-        class: 'primary',
-        onclick: async () => {
-          button.disabled = true;
-          try {
-            await join();
-          } catch (err) {
-            error.textContent = errorText(err);
-            button.disabled = false;
-          }
-        },
-      },
+      { class: 'btn primary block lg', type: 'button' },
       `Rejoindre en tant que ${me.user.name}`,
     );
-    mount(ctx.root, page(...intro, button, error));
+    button.addEventListener('click', async () => {
+      const restore = busy(button, 'Arrivée dans le groupe…');
+      error.textContent = '';
+      try {
+        await join();
+      } catch (err) {
+        error.textContent = errorText(err);
+        restore();
+      }
+    });
+    mount(ctx.root, ...page(ctx, ...intro, error, button));
     return;
   }
 
   mount(
     ctx.root,
-    page(
+    ...page(
+      ctx,
       ...intro,
       nameForm('Rejoindre le groupe', join),
       h(
         'p',
-        { class: 'muted small' },
-        'Déjà inscrit·e sur un autre appareil ? Sur celui-ci, ouvre le menu → « Connecter un autre appareil », puis ouvre le lien obtenu ici.',
+        { class: 'hint' },
+        'Déjà inscrit sur un autre appareil ? Là-bas, ouvre ton menu puis « Connecter un autre appareil », et ouvre le lien obtenu ici.',
       ),
     ),
   );
 }
 
-/** /login/:token — échange le lien à usage unique contre une session. */
+/** /login/:token : échange le lien à usage unique contre une session. */
 export async function renderLogin(ctx: Ctx, token: string): Promise<void> {
   // Retire le jeton de l'URL et de l'historique tout de suite.
   history.replaceState(null, '', '/');
-  mount(ctx.root, page(h('p', { class: 'muted' }, 'Connexion…')));
+  mount(ctx.root, ...page(ctx, h('p', { class: 'loading' }, h('span', { class: 'spinner' }), 'Connexion…')));
   try {
     const { user } = await api.login(token);
     await ctx.refreshMe();
-    toast(`Connecté·e en tant que ${user.name}`);
+    haptic('success');
+    toast(`Connecté en tant que ${user.name}`);
     ctx.navigate('/', { replace: true });
   } catch (err) {
-    failure(ctx, 'Connexion impossible', errorText(err));
+    renderProblem(ctx, {
+      mood: 'worried',
+      title: 'Connexion impossible',
+      text: `${errorText(err)}. Sur ton appareil déjà connecté, ouvre ton menu puis « Connecter un autre appareil » pour obtenir un nouveau lien.`,
+    });
   }
 }

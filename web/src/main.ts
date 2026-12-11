@@ -1,9 +1,15 @@
 import { api } from './api.js';
 import { lastGroup, type Ctx } from './context.js';
 import { errorText, h, mount } from './dom.js';
-import { renderJoin, renderLogin } from './views/access.js';
+import { kube } from './icons.js';
+import { applyTheme, storedTheme, watchConnection } from './ui.js';
+import { renderJoin, renderLogin, renderProblem } from './views/access.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderFirstGroup, renderWelcome } from './views/home.js';
+
+// Thème appliqué avant tout rendu (le CSS par défaut est sombre).
+applyTheme(storedTheme());
+document.documentElement.classList.add('ready');
 
 const root = document.getElementById('app');
 if (!root) throw new Error('élément #app introuvable');
@@ -26,6 +32,7 @@ const ctx: Ctx = {
 async function route(): Promise<void> {
   const path = location.pathname;
   document.querySelectorAll('dialog').forEach((d) => d.close());
+  window.scrollTo({ top: 0 });
 
   const login = /^\/login\/([A-Za-z0-9_-]+)$/.exec(path);
   if (login?.[1]) return renderLogin(ctx, login[1]);
@@ -35,13 +42,21 @@ async function route(): Promise<void> {
 
   const me = ctx.me;
   const group = /^\/g\/(\d+)$/.exec(path);
-  if (group?.[1] && me) return renderDashboard(ctx, Number(group[1]));
+  if (group?.[1]) {
+    if (!me) return ctx.navigate('/', { replace: true });
+    return renderDashboard(ctx, Number(group[1]));
+  }
 
-  if (path !== '/') return ctx.navigate('/', { replace: true });
+  if (path !== '/') {
+    return renderProblem(ctx, {
+      mood: 'lost',
+      title: 'Page introuvable',
+      text: 'Cette adresse ne mène nulle part. Le lien est peut-être incomplet : vérifie qu’il a été copié en entier.',
+    });
+  }
   if (!me) return renderWelcome(ctx);
   if (me.groups.length === 0) return renderFirstGroup(ctx);
 
-  document.title = 'Le Kube Gaming';
   const preferred = me.groups.find((g) => g.id === lastGroup()) ?? me.groups[0];
   if (preferred) ctx.navigate(`/g/${preferred.id}`, { replace: true });
 }
@@ -56,12 +71,15 @@ document.addEventListener('click', (event) => {
 
 window.addEventListener('popstate', () => void route());
 
+watchConnection();
+
 async function boot(): Promise<void> {
   try {
     const [{ games }] = await Promise.all([api.games(), ctx.refreshMe()]);
     ctx.games = games;
     await route();
   } catch (err) {
+    document.title = 'Serveur injoignable · Le Kube';
     mount(
       ctx.root,
       h(
@@ -69,10 +87,17 @@ async function boot(): Promise<void> {
         { class: 'center' },
         h(
           'section',
-          { class: 'card hero' },
-          h('h1', null, 'Oups'),
-          h('p', { class: 'form-error' }, errorText(err)),
-          h('button', { class: 'primary', onclick: () => location.reload() }, 'Réessayer'),
+          { class: 'card narrow' },
+          kube('worried', 96),
+          h('h1', { class: 'page-title' }, 'Le classement ne répond pas'),
+          h('p', { class: 'muted' }, `${errorText(err)}.`),
+          h(
+            'ul',
+            { class: 'checklist' },
+            h('li', null, 'Vérifie ta connexion internet'),
+            h('li', null, 'Si ça dure, le serveur redémarre peut-être : réessaie dans une minute'),
+          ),
+          h('button', { class: 'btn primary', type: 'button', onclick: () => location.reload() }, 'Réessayer'),
         ),
       ),
     );

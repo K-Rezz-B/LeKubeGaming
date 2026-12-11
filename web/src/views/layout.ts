@@ -1,98 +1,166 @@
 import { api } from '../api.js';
 import type { Ctx } from '../context.js';
-import { copyText, errorText, h, openDialog, toast } from '../dom.js';
+import { busy, confirmDialog, copyText, errorText, h, openDialog, toast } from '../dom.js';
+import { icon, type IconName } from '../icons.js';
+import { themeToggle } from '../ui.js';
+
+/** Marque plate : un cube isométrique (trois faces) + le nom. */
+function cubeMark(): SVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '22');
+  svg.setAttribute('height', '22');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', 'brand-mark');
+  const faces: [string, string][] = [
+    ['M12 2.5 21 7.5 12 12.5 3 7.5Z', 'top'],
+    ['M3 7.5 12 12.5v9L3 16.5Z', 'left'],
+    ['M21 7.5 12 12.5v9l9-5Z', 'right'],
+  ];
+  for (const [d, cls] of faces) {
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('class', cls);
+    svg.append(path);
+  }
+  return svg;
+}
 
 export function brand(): HTMLElement {
+  return h('a', { class: 'brand', href: '/', 'data-link': true }, cubeMark(), h('span', null, 'Le Kube'));
+}
+
+/** Ferme un menu <details> quand on clique ailleurs ou qu'on appuie sur Échap. */
+function dismissable(menu: HTMLDetailsElement): HTMLDetailsElement {
+  const onDoc = (event: Event): void => {
+    if (!menu.isConnected) {
+      document.removeEventListener('click', onDoc);
+      return;
+    }
+    if (menu.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+  };
+  document.addEventListener('click', onDoc);
+  menu.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && menu.open) {
+      menu.open = false;
+      menu.querySelector('summary')?.focus();
+    }
+  });
+  return menu;
+}
+
+function menuItem(label: string, iconName: IconName, run: () => void, danger = false): HTMLElement {
   return h(
-    'a',
-    { class: 'brand', href: '/', 'data-link': true },
-    h('img', { src: '/favicon.svg', alt: '', width: 28, height: 28 }),
-    h('span', null, 'Le Kube ', h('b', null, 'Gaming')),
+    'button',
+    { class: danger ? 'menu-item danger' : 'menu-item', type: 'button', role: 'menuitem', onclick: run },
+    icon(iconName, 16),
+    h('span', { class: 'menu-item-text' }, label),
   );
 }
 
-/** Barre du haut : logo, sélecteur de groupe, menu du joueur. */
+/** Barre du haut : marque, sélecteur de groupe, thème, menu du joueur. */
 export function topbar(ctx: Ctx, activeGroupId: number | null = null): HTMLElement {
   const me = ctx.me;
-  const bar = h('header', { class: 'topbar' }, brand());
+  const left = h('div', { class: 'topbar-left' }, brand());
+  const right = h('div', { class: 'topbar-right' }, themeToggle());
+  const bar = h('header', { class: 'topbar' }, h('div', { class: 'topbar-inner' }, left, right));
   if (!me) return bar;
 
   if (me.groups.length > 0) {
-    const select = h(
-      'select',
-      {
-        class: 'group-select',
-        'aria-label': 'Groupe',
-        onchange: () => {
-          if (select.value === 'new') {
-            select.value = String(activeGroupId ?? '');
+    const active = me.groups.find((g) => g.id === activeGroupId);
+    const groupMenu: HTMLDetailsElement = dismissable(
+      h(
+        'details',
+        { class: 'menu group-menu' },
+        h(
+          'summary',
+          { 'aria-label': 'Changer de groupe' },
+          h('span', { class: 'sep', 'aria-hidden': 'true' }, '/'),
+          h('span', { class: 'group-name' }, active?.name ?? 'Groupes'),
+          icon('down', 16),
+        ),
+        h(
+          'div',
+          { class: 'menu-panel', role: 'menu' },
+          h('p', { class: 'menu-label' }, 'Tes groupes'),
+          me.groups.map((g) =>
+            h(
+              'a',
+              {
+                class: g.id === activeGroupId ? 'menu-item current' : 'menu-item',
+                href: `/g/${g.id}`,
+                'data-link': true,
+                role: 'menuitem',
+                'aria-current': g.id === activeGroupId ? 'page' : null,
+                onclick: () => (groupMenu.open = false),
+              },
+              icon('users', 16),
+              h('span', { class: 'menu-item-text' }, g.name),
+              h('span', { class: 'meta' }, `${g.memberCount}`),
+            ),
+          ),
+          h('hr'),
+          menuItem('Créer un groupe', 'plus', () => {
+            groupMenu.open = false;
             openCreateGroupDialog(ctx);
-          } else {
-            ctx.navigate(`/g/${select.value}`);
-          }
-        },
-      },
-      me.groups.map((g) =>
-        h('option', { value: g.id, selected: g.id === activeGroupId }, `${g.name} · ${g.memberCount} 👥`),
+          }),
+        ),
       ),
-      h('option', { value: 'new' }, '➕ Nouveau groupe…'),
     );
-    bar.append(select);
+    left.append(groupMenu);
   }
 
-  const menu = h(
-    'details',
-    { class: 'menu' },
+  const userMenu: HTMLDetailsElement = dismissable(
     h(
-      'summary',
-      null,
-      h('span', { class: 'avatar' }, me.user.name.charAt(0).toUpperCase()),
-      h('span', { class: 'menu-name' }, me.user.name),
-    ),
-    h(
-      'div',
-      { class: 'menu-panel' },
+      'details',
+      { class: 'menu user-menu' },
       h(
-        'button',
-        {
-          onclick: () => {
-            menu.open = false;
-            void openLoginLinkDialog();
-          },
-        },
-        '📱 Connecter un autre appareil',
+        'summary',
+        { 'aria-label': `Menu de ${me.user.name}` },
+        h('span', { class: 'avatar' }, me.user.name.charAt(0).toUpperCase()),
+        h('span', { class: 'menu-name' }, me.user.name),
       ),
       h(
-        'button',
-        {
-          onclick: () => {
-            menu.open = false;
-            openCreateGroupDialog(ctx);
+        'div',
+        { class: 'menu-panel right', role: 'menu' },
+        h('p', { class: 'menu-label' }, `Connecté en tant que ${me.user.name}`),
+        menuItem('Connecter un autre appareil', 'device', () => {
+          userMenu.open = false;
+          void openLoginLinkDialog();
+        }),
+        menuItem('Créer un groupe', 'plus', () => {
+          userMenu.open = false;
+          openCreateGroupDialog(ctx);
+        }),
+        h('hr'),
+        menuItem(
+          'Se déconnecter',
+          'logout',
+          async () => {
+            userMenu.open = false;
+            const ok = await confirmDialog({
+              title: 'Se déconnecter de cet appareil ?',
+              body: `Sans un autre appareil connecté ou un lien de connexion, tu ne pourras plus retrouver le pseudo « ${me.user.name} » ni ses scores.`,
+              confirm: 'Se déconnecter',
+              danger: true,
+            });
+            if (!ok) return;
+            try {
+              await api.logout();
+              await ctx.refreshMe();
+              toast('Déconnecté de cet appareil', 'info');
+              ctx.navigate('/');
+            } catch (err) {
+              toast(errorText(err), 'error');
+            }
           },
-        },
-        '➕ Créer un groupe',
-      ),
-      h(
-        'button',
-        {
-          class: 'danger',
-          onclick: async () => {
-            if (
-              !confirm(
-                'Se déconnecter de cet appareil ?\nSans lien de connexion, tu ne pourras pas récupérer ce pseudo.',
-              )
-            )
-              return;
-            await api.logout();
-            await ctx.refreshMe();
-            ctx.navigate('/');
-          },
-        },
-        '🚪 Se déconnecter',
+          true,
+        ),
       ),
     ),
   );
-  bar.append(h('div', { class: 'spacer' }), menu);
+  right.append(userMenu);
   return bar;
 }
 
@@ -105,22 +173,28 @@ export function groupForm(ctx: Ctx, onDone?: () => void): HTMLFormElement {
     autocomplete: 'off',
   });
   const error = h('p', { class: 'form-error', role: 'alert' });
-  const button = h('button', { class: 'primary', type: 'submit' }, 'Créer le groupe');
-  const form = h('form', { class: 'stack' }, h('label', null, 'Nom du groupe', input), button, error);
+  const button = h('button', { class: 'btn primary block', type: 'submit' }, 'Créer le groupe');
+  const form = h(
+    'form',
+    { class: 'stack' },
+    h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Nom du groupe'), input),
+    error,
+    button,
+  );
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    button.disabled = true;
+    const restore = busy(button, 'Création…');
     error.textContent = '';
     try {
       const { group } = await api.createGroup(input.value);
       await ctx.refreshMe();
       onDone?.();
-      toast(`Groupe « ${group.name} » créé. Partage le lien d’invitation !`);
+      toast(`Groupe « ${group.name} » créé · envoie le lien d’invitation à ta bande`);
       ctx.navigate(`/g/${group.id}`);
     } catch (err) {
       error.textContent = errorText(err);
-    } finally {
-      button.disabled = false;
+      input.focus();
+      restore();
     }
   });
   return form;
@@ -129,37 +203,39 @@ export function groupForm(ctx: Ctx, onDone?: () => void): HTMLFormElement {
 export function openCreateGroupDialog(ctx: Ctx): void {
   const dialog = openDialog(
     'Nouveau groupe',
-    h('p', { class: 'muted' }, 'Tes scores apparaîtront dans tous tes groupes.'),
+    h('p', { class: 'dialog-text' }, 'Tes scores comptent dans tous tes groupes : rien à reposter.'),
     groupForm(ctx, () => dialog.close()),
   );
+  dialog.querySelector('input')?.focus();
 }
 
 async function openLoginLinkDialog(): Promise<void> {
+  let token: string;
+  let expiresAt: string;
   try {
-    const { token, expiresAt } = await api.createLoginLink();
-    const url = `${location.origin}/login/${token}`;
-    const input = h('input', { readonly: true, value: url, class: 'mono' });
-    const until = new Date(expiresAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-    openDialog(
-      'Connecter un autre appareil',
-      h(
-        'p',
-        null,
-        'Ouvre ce lien sur ton téléphone ou ton autre ordinateur pour y retrouver ton pseudo et tes scores.',
-      ),
-      h(
-        'div',
-        { class: 'copy-row' },
-        input,
-        h('button', { class: 'primary', onclick: () => copyText(url, input) }, 'Copier'),
-      ),
-      h(
-        'p',
-        { class: 'muted small' },
-        `⚠️ Usage unique, valable jusqu’à ${until}. Ne le partage avec personne : il donne accès à ton compte.`,
-      ),
-    );
+    ({ token, expiresAt } = await api.createLoginLink());
   } catch (err) {
     toast(errorText(err), 'error');
+    return;
   }
+  const url = `${location.origin}/login/${token}`;
+  const input = h('input', { readonly: true, value: url, class: 'mono', 'aria-label': 'Lien de connexion' });
+  const until = new Date(expiresAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const copy = h('button', { class: 'btn primary', type: 'button' }, icon('copy', 16), 'Copier');
+  copy.addEventListener('click', () => void copyText(url, input, copy));
+  openDialog(
+    'Connecter un autre appareil',
+    h(
+      'p',
+      { class: 'dialog-text' },
+      'Ouvre ce lien sur ton téléphone ou ton autre ordinateur pour y retrouver ton pseudo et tes scores.',
+    ),
+    h('div', { class: 'copy-row' }, input, copy),
+    h(
+      'p',
+      { class: 'note warn' },
+      icon('alert', 16),
+      h('span', null, `Usage unique, valable jusqu’à ${until}. Ne l’envoie à personne : il donne accès à ton compte.`),
+    ),
+  );
 }

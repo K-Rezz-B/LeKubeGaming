@@ -37,6 +37,20 @@ l'autorisation Windows : si tes collègues n'arrivent pas à se connecter, c'est
 En HTTP sur le réseau local, les navigateurs n'autorisent pas la lecture du presse-papiers : le bouton « Coller » est
 masqué chez les collègues, ils collent avec **Ctrl+V** (la copie du lien d'invitation fonctionne).
 
+## Version en ligne (Vercel + Neon)
+
+L'app tourne aussi sur **https://le-kube-gaming.vercel.app**, sans PC allumé :
+
+- **Vercel** sert `public/` par son CDN et une fonction (`api/index.js` → `dist/vercel.js`) répond à `/api/*` et
+  `/health` avec la même app Fastify (`buildApp(…, { serveStatic: false })`). Réglages dans `vercel.json`.
+- **Neon** (Postgres, Francfort) remplace le fichier JSON dès que `DATABASE_URL` est définie : `PgStore`
+  (`src/repositories/pg-store.ts`) a le même contrat que `Store` et parle à Neon en HTTP (`neon-http.ts`, sans
+  dépendance). Les unicités sont garanties par la base.
+- Build Vercel : `npm run build:vercel` = création des tables manquantes (`scripts/db-migrate.ts`), compilation du
+  serveur (`dist/`) puis du front.
+- Reprendre des données locales : `DATABASE_URL=… npm run db:import -- data/leaderboard.json` (base vide seulement ;
+  identifiants conservés).
+
 ## Vérifier
 
 ```bash

@@ -1,6 +1,8 @@
 import { api, type AnalyzedItem } from '../api.js';
 import { gameById, type Ctx } from '../context.js';
-import { canUseClipboardApi, errorText, formatShort, h, toast } from '../dom.js';
+import { busy, canUseClipboardApi, errorText, formatShort, h, haptic, toast } from '../dom.js';
+import { icon } from '../icons.js';
+import { gameMark } from '../ui.js';
 
 const PREVIEW_DELAY_MS = 350;
 
@@ -14,52 +16,78 @@ function previewItem(ctx: Ctx, item: AnalyzedItem): HTMLElement {
   const head = h(
     'span',
     { class: 'preview-head' },
-    h('span', { class: 'emoji' }, game?.emoji ?? '🎮'),
-    h('b', null, game?.name ?? item.game),
-    item.puzzleLabel ? h('span', { class: 'muted' }, puzzleText(item.puzzleLabel)) : null,
-    item.display ? h('span', null, item.display) : null,
+    gameMark(item.game, 'sm'),
+    h('span', { class: 'preview-name' }, game?.name ?? item.game),
+    item.puzzleLabel ? h('span', { class: 'meta' }, puzzleText(item.puzzleLabel)) : null,
+    item.display ? h('span', { class: 'preview-res' }, item.display) : null,
   );
   if (item.error) {
-    return h('li', { class: 'preview-item err' }, head, h('span', { class: 'preview-msg' }, item.error));
+    return h(
+      'li',
+      { class: 'preview-item err' },
+      head,
+      h('span', { class: 'preview-msg' }, icon('alert', 14), item.error),
+    );
   }
-  return h('li', { class: 'preview-item ok' }, head, h('span', { class: 'pts' }, `+${item.points ?? 0} pts`));
+  return h('li', { class: 'preview-item ok' }, head, h('span', { class: 'pts' }, `+${item.points ?? 0}`));
 }
 
-/** Carte « Poster mes résultats » : collage, aperçu en direct, validation. */
+/** Carte « Coller mes résultats » : collage, aperçu en direct, validation. */
 export function submitPanel(ctx: Ctx, onSaved: () => Promise<void>): HTMLElement {
   const textarea = h('textarea', {
-    rows: 6,
+    rows: 5,
     spellcheck: false,
-    'aria-label': 'Texte de partage',
-    placeholder: 'Flagle #1716 - 2/6 🏁\n\n🟩🟩🟨⬛⬛\n🟩🟩🟩🟩🟩',
+    id: 'share-text',
+    placeholder: 'Flagle #1716 - 2/6\n🟩🟩🟨⬛⬛\n🟩🟩🟩🟩🟩',
   });
   const list = h('ul', { class: 'preview', 'aria-live': 'polite' });
-  const submit = h('button', { class: 'primary', type: 'button', disabled: true }, 'Valider');
+  const status = h('p', { class: 'submit-status meta' }, 'Un ou plusieurs jeux d’un coup');
+  const submit = h('button', { class: 'btn primary', type: 'button', disabled: true }, 'Valider');
   let timer: number | undefined;
   let sequence = 0;
 
-  const showItems = (items: AnalyzedItem[]): void => {
-    list.replaceChildren(...items.map((item) => previewItem(ctx, item)));
-    const ready = items.filter((i) => i.error === null).length;
+  const setSubmitLabel = (ready: number): void => {
     submit.disabled = ready === 0;
     submit.textContent = ready > 1 ? `Valider ${ready} résultats` : 'Valider';
+  };
+
+  const showItems = (items: AnalyzedItem[]): void => {
+    list.replaceChildren(...items.map((item) => previewItem(ctx, item)));
+    const ready = items.filter((i) => i.error === null);
+    const total = ready.reduce((sum, i) => sum + (i.points ?? 0), 0);
+    setSubmitLabel(ready.length);
+    status.textContent =
+      items.length === 0
+        ? 'Aucun jeu reconnu dans ce texte'
+        : ready.length === 0
+          ? 'Rien à valider'
+          : `${ready.length} résultat${ready.length > 1 ? 's' : ''} prêt${ready.length > 1 ? 's' : ''} · +${total} pts`;
+  };
+
+  const reset = (): void => {
+    list.replaceChildren();
+    setSubmitLabel(0);
+    status.textContent = 'Un ou plusieurs jeux d’un coup';
   };
 
   const refreshPreview = async (): Promise<void> => {
     const text = textarea.value.trim();
     const current = ++sequence;
     if (!text) {
-      list.replaceChildren();
-      submit.disabled = true;
+      reset();
       return;
     }
+    status.textContent = 'Analyse…';
     try {
       const { items } = await api.preview(text);
       if (current === sequence) showItems(items);
     } catch (err) {
       if (current !== sequence) return;
-      list.replaceChildren(h('li', { class: 'preview-item err' }, h('span', { class: 'preview-msg' }, errorText(err))));
-      submit.disabled = true;
+      list.replaceChildren(
+        h('li', { class: 'preview-item err' }, h('span', { class: 'preview-msg' }, icon('alert', 14), errorText(err))),
+      );
+      setSubmitLabel(0);
+      status.textContent = 'Analyse impossible';
     }
   };
 
@@ -72,53 +100,57 @@ export function submitPanel(ctx: Ctx, onSaved: () => Promise<void>): HTMLElement
   const paste = h(
     'button',
     {
-      class: 'ghost',
+      class: 'btn',
       type: 'button',
       hidden: !canUseClipboardApi(),
       onclick: async () => {
         try {
           textarea.value = await navigator.clipboard.readText();
+          haptic('light');
           await refreshPreview();
         } catch {
           textarea.focus();
-          toast('Accès au presse-papiers refusé : colle avec Ctrl+V.', 'error');
+          toast('Accès au presse-papiers refusé : colle avec Ctrl+V', 'error');
         }
       },
     },
-    '📋 Coller',
+    icon('paste', 16),
+    'Coller',
   );
 
   submit.addEventListener('click', async () => {
-    submit.disabled = true;
+    const restore = busy(submit, 'Enregistrement…');
     try {
       const { created, rejected } = await api.submit(textarea.value);
       if (created.length > 0) {
         const total = created.reduce((sum, s) => sum + s.points, 0);
+        haptic('success');
         toast(
           `${created.length} résultat${created.length > 1 ? 's' : ''} enregistré${created.length > 1 ? 's' : ''} · +${total} pts`,
         );
       }
+      restore();
       if (rejected.length === 0) {
         textarea.value = '';
-        list.replaceChildren();
-        submit.textContent = 'Valider';
+        reset();
       } else {
         showItems(rejected);
+        if (created.length === 0) toast('Aucun résultat enregistré : regarde le détail sous le texte', 'error');
       }
       await onSaved();
     } catch (err) {
+      restore();
       toast(errorText(err), 'error');
-      submit.disabled = false;
     }
   });
 
   return h(
     'section',
     { class: 'card submit-card' },
-    h('h2', null, 'Poster mes résultats'),
-    h('p', { class: 'muted small' }, 'Colle le texte du bouton « Partager ». Tu peux coller tous tes jeux d’un coup.'),
+    h('div', { class: 'card-head' }, h('h2', null, h('label', { for: 'share-text' }, 'Coller mes résultats'))),
+    h('p', { class: 'muted small' }, 'Le texte du bouton « Partager » de ton jeu, tel quel.'),
     textarea,
     list,
-    h('div', { class: 'row' }, paste, submit),
+    h('div', { class: 'submit-row' }, status, h('div', { class: 'row' }, paste, submit)),
   );
 }

@@ -1,7 +1,7 @@
 import { diffDays, type IsoDate } from '../domain/dates.ts';
 import { ShareParseError } from '../domain/errors.ts';
 import { GAMES, splitShares, type GameId, type ParsedShare } from '../domain/games.ts';
-import { UniqueViolation, type Store, type StoredScore } from '../repositories/store.ts';
+import { UniqueViolation, type Repository, type StoredScore } from '../repositories/store.ts';
 
 /** Un résultat ne peut pas être posté plus de N jours après le puzzle. */
 export const MAX_AGE_DAYS = 7;
@@ -30,7 +30,7 @@ function checkDateWindow(puzzleDate: IsoDate, today: IsoDate): string | null {
  * Les doublons (déjà en base ou deux fois dans le collage) sont signalés.
  */
 export async function analyzeShares(
-  store: Store,
+  store: Repository,
   userId: number,
   text: string,
   today: IsoDate,
@@ -85,7 +85,7 @@ export interface SubmitResult {
 }
 
 export async function submitShares(
-  store: Store,
+  store: Repository,
   userId: number,
   text: string,
   today: IsoDate,

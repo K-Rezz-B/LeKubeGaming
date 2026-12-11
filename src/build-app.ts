@@ -2,7 +2,6 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cookie from '@fastify/cookie';
-import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
 import { AppError } from './domain/errors.ts';
@@ -46,7 +45,12 @@ function httpStatusOf(err: unknown): number | null {
   return null;
 }
 
-export async function buildApp(deps: Deps): Promise<FastifyInstance> {
+export interface BuildOptions {
+  /** false sur Vercel : le CDN sert déjà public/ et renvoie les pages de l’application vers index.html. */
+  serveStatic?: boolean;
+}
+
+export async function buildApp(deps: Deps, { serveStatic = true }: BuildOptions = {}): Promise<FastifyInstance> {
   const app = Fastify({
     trustProxy: deps.config.TRUST_PROXY,
     bodyLimit: 16 * 1024,
@@ -63,9 +67,13 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
 
   await app.register(cookie);
 
-  await app.register(fastifyStatic, { root: PUBLIC_DIR, index: 'index.html' });
-  if (!existsSync(join(PUBLIC_DIR, 'js', 'main.js'))) {
-    app.log.warn('front non compilé : lancer « npm run build » avant de servir l’interface');
+  if (serveStatic) {
+    // Chargé seulement ici : sur Vercel, le CDN sert les fichiers et ce module (CommonJS qui charge de l’ESM) ne démarre pas.
+    const { default: fastifyStatic } = await import('@fastify/static');
+    await app.register(fastifyStatic, { root: PUBLIC_DIR, index: 'index.html' });
+    if (!existsSync(join(PUBLIC_DIR, 'js', 'main.js'))) {
+      app.log.warn('front non compilé : lancer « npm run build » avant de servir l’interface');
+    }
   }
 
   app.addHook('onSend', async (_request, reply) => {
@@ -105,8 +113,10 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     return reply.status(ok ? 200 : 503).send({ status: ok ? 'ok' : 'database_unavailable' });
   });
 
-  for (const route of SPA_ROUTES) {
-    app.get(route, (_request, reply) => reply.sendFile('index.html'));
+  if (serveStatic) {
+    for (const route of SPA_ROUTES) {
+      app.get(route, (_request, reply) => reply.sendFile('index.html'));
+    }
   }
 
   registerSessionRoutes(app, deps);

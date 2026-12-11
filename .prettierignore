@@ -3,3 +3,4 @@ public/js/
 data/
 package-lock.json
 .npm/
+dist/

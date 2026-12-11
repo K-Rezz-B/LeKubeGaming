@@ -2,7 +2,7 @@
 
 Leaderboard multi-jeux (Extraplot, Flagle, Globle, Fermi, Roadle, DailyGeo Pays, Bordivide) : parse les textes de partage, points 0-100 par jeu,
 classements par groupe, invitations par lien. Node 24 (TypeScript exécuté nativement) + Fastify + Zod,
-données dans un fichier JSON, front TypeScript sans framework. Lancé sur un PC et partagé sur le réseau local. Voir `README.md`.
+données dans un fichier JSON (réseau local) ou dans Postgres Neon (version en ligne sur Vercel, `DATABASE_URL`), front TypeScript sans framework. Voir `README.md`.
 
 ## 🧼 Qualité de code — non négociable
 
@@ -46,7 +46,8 @@ linter**. En cas d'échec, on le dit avec la sortie brute.
 
 - **Couches :** `src/routes` (HTTP + validation Zod) → `src/services` (cas d'usage) → `src/repositories/store.ts`
   (données). `src/domain` est pur (aucune I/O, aucun framework) et testé unitairement.
-- **Tout accès aux données** vit dans `src/repositories/store.ts` : le reste du code ne connaît pas le format du fichier.
+- **Tout accès aux données** vit dans `src/repositories/` : `store.ts` (fichier JSON) et `pg-store.ts` (Postgres), même
+  contrat `Repository`. Toute nouvelle méthode s'ajoute aux DEUX (et au type `Repository`).
 - **DTO de sortie** dans `src/routes/context.ts` ; types côté front dans `web/src/api.ts` (à tenir alignés).
 - **Ajouter un jeu / changer un barème** : uniquement `src/domain/games.ts` (+ fixture et test dans `tests/`). Les points
   sont recalculés à la lecture, donc rétroactifs.

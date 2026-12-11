@@ -3,14 +3,14 @@ import { z } from 'zod';
 import type { Config } from '../config.ts';
 import { todayIn, type IsoDate } from '../domain/dates.ts';
 import { GAMES } from '../domain/games.ts';
-import type { Group, Store, StoredScore, User } from '../repositories/store.ts';
+import type { Group, Repository, StoredScore, User } from '../repositories/store.ts';
 import { requireUser, SESSION_COOKIE, SESSION_MAX_AGE_S } from '../services/auth.ts';
 import type { AnalyzedItem } from '../services/scores.ts';
 
 /** Dépendances injectées dans les routes (remplacées dans les tests). */
 export interface Deps {
   config: Config;
-  store: Store;
+  store: Repository;
   clock: () => Date;
 }
 
