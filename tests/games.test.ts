@@ -105,6 +105,64 @@ describe('parseurs des textes de partage', () => {
     assert.equal(GAMES.bordivide.points(r.value, r.details), 70);
   });
 
+  it('TimeGuessr : format détaillé, numéro → date, manches', () => {
+    const r = GAMES.timeguessr.parse(SHARES.timeguessr);
+    assert.equal(r.puzzleLabel, '#1274');
+    assert.equal(r.puzzleDate, '2026-11-25');
+    assert.equal(r.value, 27588);
+    assert.equal(
+      r.details.rounds,
+      '7 430 (9 ans) · 9 177 (4 ans) · 1 012 (16 ans) · 9 957 (0 an) · 12 (31 ans)'.replace(/ (?=\d{3})/g, '\u202f'),
+    );
+    assert.equal(GAMES.timeguessr.points(r.value, r.details), 55);
+  });
+
+  it('TimeGuessr : format grille, et refus d’une partie hors daily', () => {
+    const r = GAMES.timeguessr.parse(
+      'TimeGuessr #1291 42,086/50,000\n🌎🟩🟩🟨 📅🟩🟩⬛\n🌎🟩⬛⬛ 📅🟩🟩🟩\nhttps://timeguessr.com',
+    );
+    assert.equal(r.puzzleDate, '2026-12-12');
+    assert.equal(r.value, 42086);
+    assert.equal(r.details.grid, '🟩🟩🟨 🟩🟩⬛\n🟩⬛⬛ 🟩🟩🟩');
+    assert.equal(GAMES.timeguessr.points(r.value, r.details), 84);
+    assert.deepEqual(splitShares('TimeGuessr — 31,000/50,000\nhttps://timeguessr.com'), []);
+  });
+
+  it('Travle : détours et indices, parfait, perdu, autres cartes ignorées', () => {
+    const r = GAMES.travle.parse(SHARES.travle);
+    assert.equal(r.puzzleLabel, '#1442');
+    assert.equal(r.puzzleDate, '2026-11-25');
+    assert.equal(r.value, 2);
+    assert.equal(r.details.hints, 1);
+    assert.equal(r.display, '+2 · 1 indice');
+    assert.equal(GAMES.travle.points(r.value, r.details), 60);
+
+    const perfect = GAMES.travle.parse('#travle #1210 +0 (🎌) (Perfect)\n✅✅✅\nhttps://travle.earth/');
+    assert.equal(perfect.puzzleDate, '2026-04-07');
+    assert.equal(perfect.details.perfect, 1);
+    assert.equal(GAMES.travle.points(perfect.value, perfect.details), 100);
+
+    const lost = GAMES.travle.parse('#travle #1442 (hard mode) (2 away)\n🟥🟧✅🟥🟥🟧🟥🟥🟧\nhttps://travle.earth');
+    assert.equal(lost.display, 'perdu (à 2 pays)');
+    assert.equal(GAMES.travle.points(lost.value, lost.details), 0);
+    assert.ok(lost.value > r.value);
+
+    assert.deepEqual(splitShares('#travle_usa #900 +0 (Perfect)\n✅✅\nhttps://travle.earth/usa'), []);
+  });
+
+  it('Tradle : numéro → date, échec et mode difficile', () => {
+    const r = GAMES.tradle.parse(SHARES.tradle);
+    assert.equal(r.puzzleLabel, '#1725');
+    assert.equal(r.puzzleDate, '2026-11-25');
+    assert.equal(r.display, '3/6');
+    assert.equal(GAMES.tradle.points(r.value, r.details), 67);
+
+    const failed = GAMES.tradle.parse('#Tradle #1744 X/6 🙈\n🟩🟩⬜⬜⬜\nhttps://oec.world/en/games/tradle');
+    assert.equal(failed.puzzleDate, '2026-12-14');
+    assert.equal(failed.details.mode, 'image cachée');
+    assert.equal(GAMES.tradle.points(failed.value, failed.details), 0);
+  });
+
   it('refuse un texte incomplet avec un message explicite', () => {
     assert.throws(() => GAMES.flagle.parse('Flagle #12 🏁'), ShareParseError);
     assert.throws(() => GAMES.extraplot.parse('Extraplot · Feb 30, 2026\n1 / 5,000'), /Date du puzzle illisible/);
@@ -112,7 +170,7 @@ describe('parseurs des textes de partage', () => {
 });
 
 describe('splitShares', () => {
-  it('découpe un collage contenant les 7 jeux', () => {
+  it('découpe un collage contenant les 10 jeux', () => {
     const all = [
       SHARES.bordivide,
       SHARES.fermi,
@@ -121,11 +179,25 @@ describe('splitShares', () => {
       SHARES.globle,
       `🌍 ${SHARES['dailygeo-pays']}`,
       SHARES.flagle,
+      SHARES.tradle,
+      SHARES.timeguessr,
+      SHARES.travle,
     ].join('\n\n');
     const blocks = splitShares(all);
     assert.deepEqual(
       blocks.map((b) => b.game),
-      ['bordivide', 'fermi', 'extraplot', 'roadle', 'globle', 'dailygeo-pays', 'flagle'],
+      [
+        'bordivide',
+        'fermi',
+        'extraplot',
+        'roadle',
+        'globle',
+        'dailygeo-pays',
+        'flagle',
+        'tradle',
+        'timeguessr',
+        'travle',
+      ],
     );
     for (const block of blocks) {
       assert.doesNotThrow(() => GAMES[block.game].parse(block.text));

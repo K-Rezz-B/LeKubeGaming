@@ -7,7 +7,18 @@ import { addDays, fromEnglishDate, isIsoDate, type IsoDate } from './dates.ts';
  * (les points sont recalculés à la lecture, le changement est donc rétroactif).
  */
 
-export const GAME_IDS = ['extraplot', 'flagle', 'globle', 'fermi', 'roadle', 'dailygeo-pays', 'bordivide'] as const;
+export const GAME_IDS = [
+  'extraplot',
+  'flagle',
+  'globle',
+  'fermi',
+  'roadle',
+  'dailygeo-pays',
+  'bordivide',
+  'timeguessr',
+  'travle',
+  'tradle',
+] as const;
 export type GameId = (typeof GAME_IDS)[number];
 
 export type Details = Record<string, string | number>;
@@ -43,10 +54,18 @@ export interface GameDefinition {
  * Puzzles numérotés : numéro connu ↔ date connue (relevés sur des partages du 2026-11-25).
  * Roadle : n°1 = 2026-11-15, date de lancement de l'édition France dans le code du jeu.
  */
-export const PUZZLE_ANCHORS: Readonly<Record<'flagle' | 'fermi' | 'roadle', { number: number; date: IsoDate }>> = {
+export const PUZZLE_ANCHORS: Readonly<
+  Record<'flagle' | 'fermi' | 'roadle' | 'timeguessr' | 'travle' | 'tradle', { number: number; date: IsoDate }>
+> = {
   flagle: { number: 1716, date: '2026-11-25' },
   fermi: { number: 122, date: '2026-11-25' },
   roadle: { number: 11, date: '2026-11-25' },
+  // Relevé dans la page du jeu le 2026-12-12 (dailyNumber 1291), concorde avec #1213 = 2026-09-25.
+  timeguessr: { number: 1291, date: '2026-12-12' },
+  // Code du jeu : n°1 = 2022-12-15 (carte du monde) ; #796 = 2025-02-17 et #1110 = 2025-12-28 vérifiés.
+  travle: { number: 1110, date: '2025-12-28' },
+  // Code du jeu : START_DATE = 2022-03-06 = #0.
+  tradle: { number: 0, date: '2022-03-06' },
 };
 
 const SQUARES = /[🟩🟨🟧🟥🟦🟪🟫⬛⬜]/u;
@@ -385,6 +404,161 @@ const bordivide: GameDefinition = {
   },
 };
 
+/**
+ * TimeGuessr : 5 photos, lieu + année, total sur 50 000. Deux formats de partage (détaillé par défaut,
+ * ou grille) ; les deux commencent par « TimeGuessr #<n> [—] <total>/50,000 ». Seul le daily est numéroté.
+ */
+const timeguessr: GameDefinition = {
+  id: 'timeguessr',
+  name: 'TimeGuessr',
+  emoji: '⏳',
+  url: 'https://timeguessr.com/',
+  better: 'higher',
+  scoring: 'Score / 50 000 → 27 588 = 55 pts',
+  start: /timeguessr\s*#\s*\d+/gi,
+  parse(block) {
+    const m = requireMatch(
+      /timeguessr\s*#\s*(\d+)\s*[—–-]?\s*(\d{1,3}(?:[,.   ]\d{3})*)\s*\/\s*(\d{1,3}(?:[,.   ]\d{3})*)/i,
+      block,
+      'En-tête « TimeGuessr #<n> — <score>/50,000 » introuvable (seule la partie du jour est prise en compte).',
+    );
+    const number = Number(m[1]);
+    const score = toInt(m[2] ?? '');
+    const max = toInt(m[3] ?? '');
+    if (!(max > 0) || score > max) throw new ShareParseError('Score TimeGuessr incohérent.');
+
+    const details: Details = { max };
+    // Format détaillé : « 1️⃣ 🏆7,430 · 📅 9y · 🌍 1.9mi » (milliers selon la langue du navigateur).
+    const rounds = [...block.matchAll(/🏆\s*(\d{1,3}(?:[,.   ]\d{3})*|\d+)\s*·\s*📅\s*(\d+)\s*y/gu)].map(
+      (r) => `${NUMBER_FR.format(toInt(r[1] ?? ''))} (${r[2]} an${Number(r[2]) > 1 ? 's' : ''})`,
+    );
+    if (rounds.length > 0) details.rounds = rounds.join(' · ');
+    const grid = gridLines(block.replace(/[🌎📅]/gu, ''));
+    if (grid.length > 0) details.grid = grid.join('\n');
+
+    return {
+      game: 'timeguessr',
+      puzzleDate: dateFromNumber(PUZZLE_ANCHORS.timeguessr, number),
+      puzzleLabel: `#${number}`,
+      value: score,
+      display: `${NUMBER_FR.format(score)} / ${NUMBER_FR.format(max)}`,
+      details,
+    };
+  },
+  points(value, details) {
+    const max = typeof details.max === 'number' && details.max > 0 ? details.max : 50_000;
+    return clampPoints((100 * value) / max);
+  },
+};
+
+/** Travle perdu : classé derrière toute partie gagnée, quel que soit le nombre de détours. */
+const TRAVLE_LOST = 100;
+
+/**
+ * Travle (carte du monde seulement : les autres cartes, « #travle_usa », ont leur propre numérotation).
+ * En-tête : « #travle #<n> [(hard mode)] +<détours> [(Perfect) | (<k> hints)] » si gagné,
+ * « #travle #<n> (<k> away) » si perdu. Les mots entre parenthèses sont traduits selon la langue du jeu :
+ * seuls les nombres et leur position comptent.
+ */
+const travle: GameDefinition = {
+  id: 'travle',
+  name: 'Travle',
+  emoji: '🧳',
+  url: 'https://travle.earth/',
+  better: 'lower',
+  scoring: '+0 = 100, -15 pts par pays de détour, -10 par indice, perdu = 0',
+  start: /#travle\s+#\s*\d+/gi,
+  parse(block) {
+    const head = requireMatch(
+      /#travle\s+#\s*(\d+)([^\n]*)/i,
+      block,
+      'En-tête « #travle #<n> +<détours> » introuvable.',
+    );
+    const number = Number(head[1]);
+    const rest = head[2] ?? '';
+    const won = /(?:^|\s)\+(\d+)\b/.exec(rest);
+
+    const details: Details = {};
+    const guesses = /^[✅🟩🟧🟥🟨⬛]+$/mu.exec(block)?.[0];
+    if (guesses) details.grid = guesses;
+
+    if (!won) {
+      const away = /\((\d+)\s*[^)]*\)/.exec(rest);
+      if (!away) throw new ShareParseError('Résultat Travle illisible : ni « +N » ni « (N away) ».');
+      const missing = Number(away[1]);
+      details.away = missing;
+      return {
+        game: 'travle',
+        puzzleDate: dateFromNumber(PUZZLE_ANCHORS.travle, number),
+        puzzleLabel: `#${number}`,
+        value: TRAVLE_LOST + missing,
+        display: `perdu (à ${missing} pays)`,
+        details,
+      };
+    }
+
+    const extra = Number(won[1]);
+    // Après « +N », un nombre entre parenthèses ne peut être que le nombre d'indices.
+    const hints = Number(/\((\d+)\s*[^)\d]*\)/.exec(rest.slice((won.index ?? 0) + won[0].length))?.[1] ?? 0);
+    if (hints > 0) details.hints = hints;
+    if (extra === 0 && hints === 0 && /\((?:perfect|parfait)/i.test(rest)) details.perfect = 1;
+    const hintText = hints > 0 ? ` · ${hints} indice${hints > 1 ? 's' : ''}` : '';
+
+    return {
+      game: 'travle',
+      puzzleDate: dateFromNumber(PUZZLE_ANCHORS.travle, number),
+      puzzleLabel: `#${number}`,
+      value: extra,
+      display: `+${extra}${hintText}`,
+      details,
+    };
+  },
+  points(value, details) {
+    if (value >= TRAVLE_LOST) return 0;
+    const hints = typeof details.hints === 'number' ? details.hints : 0;
+    return clampPoints(100 - 15 * value - 10 * hints);
+  },
+};
+
+/** Tradle (OEC) : fork de Worldle, deviner un pays d'après ses exportations, 6 essais. */
+const tradle: GameDefinition = {
+  id: 'tradle',
+  name: 'Tradle',
+  emoji: '📦',
+  url: 'https://oec.world/en/games/tradle',
+  better: 'lower',
+  scoring: '1/6 = 100 · 2/6 = 83 · … · 6/6 = 17 · X = 0',
+  start: /#tradle\s+(?:#aprilfoolsday\s+)?#\s*\d+/gi,
+  parse(block) {
+    const m = requireMatch(
+      /#tradle\s+(?:#aprilfoolsday\s+)?#\s*(\d+)\s+([1-9]|X)\s*\/\s*(\d+)(?:\s*(🙈|🌀))?/iu,
+      block,
+      'Ligne « #Tradle #<n> X/6 » introuvable.',
+    );
+    const number = Number(m[1]);
+    const maxGuesses = Number(m[3]);
+    const failed = (m[2] ?? '').toUpperCase() === 'X';
+    const guesses = failed ? maxGuesses + 1 : Number(m[2]);
+    if (!(maxGuesses > 0) || guesses > maxGuesses + 1) throw new ShareParseError('Nombre d’essais Tradle incohérent.');
+
+    const details: Details = { maxGuesses };
+    if (m[4] === '🙈') details.mode = 'image cachée';
+    if (m[4] === '🌀') details.mode = 'rotation';
+    const grid = gridLines(block);
+    if (grid.length > 0) details.grid = grid.join('\n');
+
+    return {
+      game: 'tradle',
+      puzzleDate: dateFromNumber(PUZZLE_ANCHORS.tradle, number),
+      puzzleLabel: `#${number}`,
+      value: guesses,
+      display: `${failed ? 'X' : guesses}/${maxGuesses}`,
+      details,
+    };
+  },
+  points: flagle.points,
+};
+
 export const GAMES: Readonly<Record<GameId, GameDefinition>> = {
   extraplot,
   flagle,
@@ -393,6 +567,9 @@ export const GAMES: Readonly<Record<GameId, GameDefinition>> = {
   roadle,
   'dailygeo-pays': dailygeoPays,
   bordivide,
+  timeguessr,
+  travle,
+  tradle,
 };
 
 export function isGameId(value: string): value is GameId {

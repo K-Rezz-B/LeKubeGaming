@@ -1,7 +1,7 @@
 # Le Kube Gaming · Leaderboard
 
 Classement entre collègues des jeux quotidiens **Extraplot**, **Flagle**, **Globle**, **Fermi**, **Roadle**,
-**DailyGeo Pays** et **Bordivide** : chacun colle le texte « Partager » de son jeu, l'app le reconnaît, le
+**DailyGeo Pays**, **Bordivide**, **TimeGuessr**, **Travle** et **Tradle** : chacun colle le texte « Partager » de son jeu, l'app le reconnaît, le
 convertit en points (0-100 par jeu) et affiche le classement du groupe par jour, semaine, mois ou depuis le début. On
 invite les autres avec un lien de partage.
 
@@ -65,15 +65,18 @@ npm run verify    # format:check + lint (tsc) + build + tests — la même comma
 
 ### Barème (modifiable dans `src/domain/games.ts`, appliqué rétroactivement)
 
-| Jeu           | Métrique        | Points                                                     |
-| ------------- | --------------- | ---------------------------------------------------------- |
-| Extraplot     | score / 5 000   | `score / 50` → 2 491 = 50                                  |
-| Flagle        | essais sur 6    | 1/6 = 100, 2/6 = 83, … 6/6 = 17, X = 0                     |
-| Globle        | nombre d'essais | `100 − 5 × (essais − 1)` → 6 = 75, 21+ = 0                 |
-| Fermi         | écart moyen (×) | `100 × (1 − log10(écart))` → 1.28× = 89, ×2 = 70           |
-| Roadle        | km parcourus    | `100 × km / km du trajet` → 378 / 801 = 47                 |
-| DailyGeo Pays | nombre d'essais | `100 × (9 − essais) / 8` → 2 = 88, 9+ = 0, réponse vue = 0 |
-| Bordivide     | score / 6 000   | `score / 60` → 4 170 = 70                                  |
+| Jeu           | Métrique        | Points                                                                                |
+| ------------- | --------------- | ------------------------------------------------------------------------------------- |
+| Extraplot     | score / 5 000   | `score / 50` → 2 491 = 50                                                             |
+| Flagle        | essais sur 6    | 1/6 = 100, 2/6 = 83, … 6/6 = 17, X = 0                                                |
+| Globle        | nombre d'essais | `100 − 5 × (essais − 1)` → 6 = 75, 21+ = 0                                            |
+| Fermi         | écart moyen (×) | `100 × (1 − log10(écart))` → 1.28× = 89, ×2 = 70                                      |
+| Roadle        | km parcourus    | `100 × km / km du trajet` → 378 / 801 = 47                                            |
+| DailyGeo Pays | nombre d'essais | `100 × (9 − essais) / 8` → 2 = 88, 9+ = 0, réponse vue = 0                            |
+| Bordivide     | score / 6 000   | `score / 60` → 4 170 = 70                                                             |
+| TimeGuessr    | score / 50 000  | `score / 500` → 27 588 = 55 (partie du jour seulement)                                |
+| Travle        | détours (+N)    | `100 − 15 × détours − 10 × indices` → +2 et 1 indice = 60, perdu = 0 (carte du monde) |
+| Tradle        | essais sur 6    | 1/6 = 100, 2/6 = 83, … 6/6 = 17, X = 0                                                |
 
 Le classement général additionne les points ; à points égaux dans un jeu, la métrique brute départage.
 
@@ -104,7 +107,11 @@ Le classement général additionne les points ; à points égaux dans un jeu, la
 
 - **Flagle, Fermi et Roadle** ne donnent qu'un numéro de puzzle : la date est déduite d'un ancrage (`#1716`,
   `No. 122` et `n°11` = 2026-11-25) dans `PUZZLE_ANCHORS` (`src/domain/games.ts`). Si un jour les
-  dates semblent décalées, corriger l'ancrage.
+  dates semblent décalées, corriger l'ancrage. TimeGuessr, Travle et Tradle aussi (ancrages relevés dans le code
+  de chaque jeu en décembre 2026).
+- **Formats supposés** : les textes de TimeGuessr, Travle et Tradle viennent du code des jeux, pas encore de
+  partages réels du groupe. Si l'un d'eux est refusé, ajouter le texte collé aux tests et ajuster le parseur.
+- Travle : seule la carte du monde (`#travle #N`) compte ; les autres cartes (`#travle_usa`…) sont ignorées.
 - Un résultat est accepté jusqu'à **7 jours** après le puzzle, et refusé s'il est daté du futur (au-delà de J+1).
 - « Aujourd'hui » et le découpage semaine (lundi → dimanche) / mois suivent `APP_TIMEZONE` (Europe/Paris par défaut).
 - **Roadle** : seule l'édition France (arrivée à Paris) est acceptée, les autres pays ont leur propre numérotation. Les

@@ -16,7 +16,7 @@ const nothingRecognized = (): AppError =>
   new AppError(
     422,
     'unrecognized',
-    'Aucun résultat reconnu. Colle le texte du bouton « Partager » d’Extraplot, Flagle, Globle, Fermi, Roadle, DailyGeo Pays ou Bordivide.',
+    'Aucun résultat reconnu. Colle le texte du bouton « Partager » d’Extraplot, Flagle, Globle, Fermi, Roadle, DailyGeo Pays, Bordivide, TimeGuessr, Travle ou Tradle.',
   );
 
 export function registerScoreRoutes(app: FastifyInstance, deps: Deps): void {

@@ -1,6 +1,16 @@
 /** Client HTTP typé de l'API. Les types reflètent les DTO renvoyés par le serveur. */
 
-export type GameId = 'extraplot' | 'flagle' | 'globle' | 'fermi' | 'roadle' | 'dailygeo-pays' | 'bordivide';
+export type GameId =
+  | 'extraplot'
+  | 'flagle'
+  | 'globle'
+  | 'fermi'
+  | 'roadle'
+  | 'dailygeo-pays'
+  | 'bordivide'
+  | 'timeguessr'
+  | 'travle'
+  | 'tradle';
 export type Period = 'day' | 'week' | 'month' | 'all';
 
 export interface User {

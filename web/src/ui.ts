@@ -13,6 +13,9 @@ const MONOGRAMS: Record<GameId, string> = {
   roadle: 'Ro',
   'dailygeo-pays': 'Dg',
   bordivide: 'Bd',
+  timeguessr: 'Tg',
+  travle: 'Tv',
+  tradle: 'Td',
 };
 
 /** Pastille carrée d'un jeu : monogramme sur la teinte du jeu. */

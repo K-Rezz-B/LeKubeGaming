@@ -119,7 +119,7 @@ describe('API — parcours complet', () => {
     assert.equal((await post('/api/session', { name: 'Dave' })).statusCode, 201, 'l’ancien pseudo est libéré');
   });
 
-  it('aperçu : reconnaît les 7 jeux collés d’un coup, sans rien écrire', async () => {
+  it('aperçu : reconnaît les 10 jeux collés d’un coup, sans rien écrire', async () => {
     const text = Object.values(SHARES).join('\n\n');
     const res = await post('/api/scores/preview', { text }, alice);
     assert.equal(res.statusCode, 200);
@@ -134,6 +134,9 @@ describe('API — parcours complet', () => {
         ['roadle', 47, null],
         ['dailygeo-pays', 88, null],
         ['bordivide', 70, null],
+        ['timeguessr', 55, null],
+        ['travle', 60, null],
+        ['tradle', 67, null],
       ],
     );
     assert.equal((await get('/api/me/scores', alice)).json().scores.length, 0);
@@ -148,7 +151,7 @@ describe('API — parcours complet', () => {
     const all = Object.values(SHARES).join('\n\n');
     const created = await post('/api/scores', { text: all }, alice);
     assert.equal(created.statusCode, 201);
-    assert.equal(created.json().created.length, 7);
+    assert.equal(created.json().created.length, 10);
 
     const again = await post('/api/scores', { text: SHARES.flagle }, alice);
     assert.equal(again.statusCode, 200);
@@ -168,7 +171,7 @@ describe('API — parcours complet', () => {
         r.rank,
       ]),
       [
-        ['Alice', 502, 1],
+        ['Alice', 684, 1],
         ['Bob', 100, 2],
       ],
     );
@@ -183,7 +186,7 @@ describe('API — parcours complet', () => {
     const week = (await get(`/api/groups/${groupId}/leaderboard?period=week&date=2026-11-25`, alice)).json();
     assert.equal(week.start, '2026-11-23');
     assert.equal(week.end, '2026-11-29');
-    assert.equal(week.overall[0].total, 502);
+    assert.equal(week.overall[0].total, 684);
   });
 
   it('refuse un puzzle trop ancien ou futur', async () => {
