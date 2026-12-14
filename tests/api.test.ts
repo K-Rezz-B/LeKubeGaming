@@ -93,6 +93,32 @@ describe('API — parcours complet', () => {
     assert.equal((await get(`/api/groups/${groupId}/leaderboard`, carol)).statusCode, 404);
   });
 
+  it('renomme le joueur connecté sans toucher à ses groupes', async () => {
+    const patch = (payload: object, cookie?: string) =>
+      app.inject({ method: 'PATCH', url: '/api/me', payload, ...(cookie ? { headers: { cookie } } : {}) });
+    const dave = cookieOf(await post('/api/session', { name: 'Dave' }));
+    const daveGroup = (await post('/api/groups', { name: 'Chez Dave' }, dave)).json().group.id;
+
+    assert.equal((await patch({ name: 'David' })).statusCode, 401);
+    assert.equal((await patch({ name: 'D' }, dave)).statusCode, 400);
+    const taken = await patch({ name: 'bob' }, dave);
+    assert.equal(taken.statusCode, 409);
+    assert.match(taken.json().error.message, /déjà pris/);
+
+    const res = await patch({ name: ' David ' }, dave);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.json().user.name, 'David');
+    assert.equal((await patch({ name: 'DAVID' }, dave)).statusCode, 200, 'changer la casse de son propre pseudo');
+
+    const me = (await get('/api/me', dave)).json();
+    assert.equal(me.user.name, 'DAVID');
+    assert.deepEqual(
+      me.groups.map((g: { id: number }) => g.id),
+      [daveGroup],
+    );
+    assert.equal((await post('/api/session', { name: 'Dave' })).statusCode, 201, 'l’ancien pseudo est libéré');
+  });
+
   it('aperçu : reconnaît les 7 jeux collés d’un coup, sans rien écrire', async () => {
     const text = Object.values(SHARES).join('\n\n');
     const res = await post('/api/scores/preview', { text }, alice);

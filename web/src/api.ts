@@ -104,14 +104,14 @@ function errorMessage(data: unknown): string | null {
   return typeof error.message === 'string' ? error.message : null;
 }
 
-async function request<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: object): Promise<T> {
+async function request<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: object): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, {
       method,
       credentials: 'same-origin',
       signal: AbortSignal.timeout(TIMEOUT_MS),
-      ...(method === 'POST'
+      ...(method === 'POST' || method === 'PATCH'
         ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) }
         : {}),
     });
@@ -144,6 +144,7 @@ export const api = {
   },
 
   createSession: (name: string) => request<{ user: User }>('POST', '/api/session', { name }),
+  rename: (name: string) => request<{ user: User }>('PATCH', '/api/me', { name }),
   logout: () => request<void>('POST', '/api/logout'),
   createLoginLink: () => request<{ token: string; expiresAt: string }>('POST', '/api/me/login-links'),
   login: (token: string) => request<{ user: User }>('POST', '/api/login', { token }),

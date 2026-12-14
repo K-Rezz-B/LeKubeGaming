@@ -125,6 +125,10 @@ export function topbar(ctx: Ctx, activeGroupId: number | null = null): HTMLEleme
         'div',
         { class: 'menu-panel right', role: 'menu' },
         h('p', { class: 'menu-label' }, `Connecté en tant que ${me.user.name}`),
+        menuItem('Changer de pseudo', 'edit', () => {
+          userMenu.open = false;
+          openRenameDialog(ctx, me.user.name);
+        }),
         menuItem('Connecter un autre appareil', 'device', () => {
           userMenu.open = false;
           void openLoginLinkDialog();
@@ -207,6 +211,55 @@ export function openCreateGroupDialog(ctx: Ctx): void {
     groupForm(ctx, () => dialog.close()),
   );
   dialog.querySelector('input')?.focus();
+}
+
+function openRenameDialog(ctx: Ctx, current: string): void {
+  const input = h('input', {
+    name: 'name',
+    required: true,
+    minlength: 2,
+    maxlength: 24,
+    value: current,
+    autocomplete: 'nickname',
+    spellcheck: 'false',
+  });
+  const error = h('p', { class: 'form-error', role: 'alert' });
+  const button = h('button', { class: 'btn primary block', type: 'submit' }, 'Enregistrer');
+  const form = h(
+    'form',
+    { class: 'stack' },
+    h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Nouveau pseudo'), input),
+    error,
+    button,
+  );
+  const dialog = openDialog(
+    'Changer de pseudo',
+    h('p', { class: 'dialog-text' }, 'Tes scores et tes groupes te suivent : seul le nom affiché change.'),
+    form,
+  );
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const name = input.value.trim();
+    if (name === current) {
+      dialog.close();
+      return;
+    }
+    const restore = busy(button, 'Enregistrement…');
+    error.textContent = '';
+    try {
+      const { user } = await api.rename(name);
+      await ctx.refreshMe();
+      dialog.close();
+      toast(`Tu t’appelles maintenant ${user.name}`);
+      ctx.navigate(location.pathname + location.search, { replace: true });
+    } catch (err) {
+      error.textContent = errorText(err);
+      input.focus();
+      restore();
+    }
+  });
+  input.focus();
+  input.select();
 }
 
 async function openLoginLinkDialog(): Promise<void> {

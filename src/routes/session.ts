@@ -1,7 +1,14 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { GAME_IDS, GAMES } from '../domain/games.ts';
-import { createLoginLink, hashToken, redeemLoginLink, registerUser, SESSION_COOKIE } from '../services/auth.ts';
+import {
+  createLoginLink,
+  hashToken,
+  redeemLoginLink,
+  registerUser,
+  renameUser,
+  SESSION_COOKIE,
+} from '../services/auth.ts';
 import {
   clearSessionCookie,
   currentUser,
@@ -51,6 +58,14 @@ export function registerSessionRoutes(app: FastifyInstance, deps: Deps): void {
       groups: (await deps.store.listGroupsOf(user.id)).map((g) => groupDto(g, user)),
       today: today(deps),
     };
+  });
+
+  app.patch('/api/me', async (request) => {
+    const user = await currentUser(deps, request);
+    const { name } = SessionBody.parse(request.body);
+    const renamed = await renameUser(deps.store, user, name);
+    request.log.info({ userId: user.id }, 'joueur renommé');
+    return { user: renamed };
   });
 
   app.get('/api/me/scores', async (request) => {

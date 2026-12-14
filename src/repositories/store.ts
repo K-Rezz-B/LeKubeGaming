@@ -252,6 +252,19 @@ export class Store {
     return { id, name };
   }
 
+  /** Renomme un joueur. `UniqueViolation` si le pseudo appartient déjà à un autre joueur. */
+  async renameUser(userId: number, name: string, nameKey: string): Promise<User | null> {
+    if (this.#data.users.some((u) => u.nameKey === nameKey && u.id !== userId)) {
+      throw new UniqueViolation('pseudo déjà pris');
+    }
+    const user = this.#data.users.find((u) => u.id === userId);
+    if (!user) return null;
+    user.name = name;
+    user.nameKey = nameKey;
+    await this.#persist();
+    return { id: user.id, name };
+  }
+
   async createSession(tokenHash: string, userId: number, now: string): Promise<void> {
     this.#data.sessions.push({ tokenHash, userId, createdAt: now });
     await this.#persist();
@@ -388,6 +401,7 @@ export type Repository = Pick<
   | 'close'
   | 'ping'
   | 'createUser'
+  | 'renameUser'
   | 'createSession'
   | 'findUserBySession'
   | 'deleteSession'

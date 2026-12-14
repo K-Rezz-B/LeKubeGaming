@@ -21,6 +21,7 @@ const ICONS = {
   refresh: [p('M20 12a8 8 0 1 1-2.34-5.66L20 8.5'), p('M20 3.5v5h-5')],
   trash: [p('M4 7h16'), p('M9 7V4h6v3'), p('M6 7l1 13h10l1-13'), p('M10 11v5'), p('M14 11v5')],
   plus: [p('M12 5v14'), p('M5 12h14')],
+  edit: [p('M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16Z'), p('m13.5 6.5 4 4')],
   logout: [p('M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3'), p('M10 17l5-5-5-5'), p('M15 12H4')],
   device: [['rect', { x: 7, y: 2.5, width: 10, height: 19, rx: 2.5 }], p('M11 18.5h2')],
   paste: [['rect', { x: 6, y: 4, width: 12, height: 17, rx: 2 }], p('M9 4V3h6v1'), p('M9 10h6'), p('M9 14h4')],

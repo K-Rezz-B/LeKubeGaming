@@ -135,6 +135,13 @@ export class PgStore implements Repository {
 
   // ── Utilisateurs & sessions ──────────────────────────────────────────
 
+  async renameUser(userId: number, name: string, nameKey: string): Promise<User | null> {
+    const rows = await unique('pseudo déjà pris', () =>
+      this.#db.query('UPDATE users SET name = $2, name_key = $3 WHERE id = $1 RETURNING id', [userId, name, nameKey]),
+    );
+    return rows.length > 0 ? { id: userId, name } : null;
+  }
+
   async createUser(name: string, nameKey: string, now: string): Promise<User> {
     const rows = await unique('pseudo déjà pris', () =>
       this.#db.query('INSERT INTO users (name, name_key, created_at) VALUES ($1, $2, $3) RETURNING id', [

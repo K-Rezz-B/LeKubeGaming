@@ -35,6 +35,19 @@ export async function registerUser(store: Repository, name: string, now: Date): 
   return { user, token: await openSession(store, user.id, now) };
 }
 
+/** Change le pseudo du joueur connecté ; scores, groupes et sessions restent attachés à son id. */
+export async function renameUser(store: Repository, user: User, name: string): Promise<User> {
+  if (name === user.name) return user;
+  try {
+    const renamed = await store.renameUser(user.id, name, nameKey(name));
+    if (!renamed) throw unauthorized();
+    return renamed;
+  } catch (err) {
+    if (err instanceof UniqueViolation) throw conflict(`Le pseudo « ${name} » est déjà pris.`);
+    throw err;
+  }
+}
+
 export async function openSession(store: Repository, userId: number, now: Date): Promise<string> {
   const token = newToken();
   await store.createSession(hashToken(token), userId, now.toISOString());
