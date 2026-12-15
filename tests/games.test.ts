@@ -105,27 +105,31 @@ describe('parseurs des textes de partage', () => {
     assert.equal(GAMES.bordivide.points(r.value, r.details), 70);
   });
 
-  it('TimeGuessr : format détaillé, numéro → date, manches', () => {
-    const r = GAMES.timeguessr.parse(SHARES.timeguessr);
-    assert.equal(r.puzzleLabel, '#1274');
+  it('Flagments : date, score / 1 000, pourcentage battu, défi', () => {
+    const r = GAMES.flagments.parse(SHARES.flagments);
     assert.equal(r.puzzleDate, '2026-11-25');
-    assert.equal(r.value, 27588);
-    assert.equal(
-      r.details.rounds,
-      '7 430 (9 ans) · 9 177 (4 ans) · 1 012 (16 ans) · 9 957 (0 an) · 12 (31 ans)'.replace(/ (?=\d{3})/g, '\u202f'),
-    );
-    assert.equal(GAMES.timeguessr.points(r.value, r.details), 55);
+    assert.equal(r.value, 648);
+    assert.equal(r.display, '648 / 1\u202f000');
+    assert.equal(r.details.beatPercent, 72);
+    assert.equal(r.details.grid, '🟩🟨🟥🟩');
+    assert.equal(r.details.challengeUrl, 'https://guessdash.com/flagments?c=ab12cd');
+    assert.equal(GAMES.flagments.points(r.value, r.details), 65);
   });
 
-  it('TimeGuessr : format grille, et refus d’une partie hors daily', () => {
-    const r = GAMES.timeguessr.parse(
-      'TimeGuessr #1291 42,086/50,000\n🌎🟩🟩🟨 📅🟩🟩⬛\n🌎🟩⬛⬛ 📅🟩🟩🟩\nhttps://timeguessr.com',
-    );
-    assert.equal(r.puzzleDate, '2026-12-12');
-    assert.equal(r.value, 42086);
-    assert.equal(r.details.grid, '🟩🟩🟨 🟩🟩⬛\n🟩⬛⬛ 🟩🟩🟩');
-    assert.equal(GAMES.timeguessr.points(r.value, r.details), 84);
-    assert.deepEqual(splitShares('TimeGuessr — 31,000/50,000\nhttps://timeguessr.com'), []);
+  it('Flagments : score parfait, perdu, score incohérent ou absent', () => {
+    const parse = (rest: string) => GAMES.flagments.parse(`Flagments · Nov 24, 2026\n${rest}`);
+    const perfect = parse('1,000 / 1,000');
+    assert.equal(perfect.puzzleDate, '2026-11-24');
+    assert.equal(GAMES.flagments.points(perfect.value, perfect.details), 100);
+    const lost = parse('5 / 5\n0 / 1,000');
+    assert.equal(lost.value, 0);
+    assert.equal(GAMES.flagments.points(lost.value, lost.details), 0);
+    assert.throws(() => parse('1,200 / 1,000'), /incohérent/);
+    assert.throws(() => parse('3 / 5'), /introuvable/);
+  });
+
+  it('TimeGuessr, retiré, n’est plus reconnu', () => {
+    assert.deepEqual(splitShares('TimeGuessr #1291 42,086/50,000\nhttps://timeguessr.com'), []);
   });
 
   it('Travle : détours et indices, parfait, perdu, autres cartes ignorées', () => {
@@ -180,7 +184,7 @@ describe('splitShares', () => {
       `🌍 ${SHARES['dailygeo-pays']}`,
       SHARES.flagle,
       SHARES.tradle,
-      SHARES.timeguessr,
+      SHARES.flagments,
       SHARES.travle,
     ].join('\n\n');
     const blocks = splitShares(all);
@@ -195,7 +199,7 @@ describe('splitShares', () => {
         'dailygeo-pays',
         'flagle',
         'tradle',
-        'timeguessr',
+        'flagments',
         'travle',
       ],
     );

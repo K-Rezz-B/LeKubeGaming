@@ -48,16 +48,14 @@ I beat 97% of players.
 Can you beat 4,170?
 https://guessdash.com/bordivide?c=mc9ap9`,
 
-  // Format détaillé relevé dans le code du jeu (partage réel #1213 du 2026-09-25), numéro ramené au 2026-11-25.
-  timeguessr: `TimeGuessr #1274 — 27,588/50,000
+  // Format SUPPOSÉ, calqué sur Bordivide (même éditeur) : à remplacer par un partage réel dès que possible.
+  flagments: `Flagments · Nov 25, 2026
+🟩🟨🟥🟩
+648 / 1,000
+I beat 72% of players.
 
-1️⃣ 🏆7,430 · 📅 9y · 🌍 1.9mi
-2️⃣ 🏆9,177 · 📅 4y · 🌍 3.6mi
-3️⃣ 🏆1,012 · 📅 16y · 🌍 4189.2mi
-4️⃣ 🏆9,957 · 📅 0y · 🌍 4801ft
-5️⃣ 🏆12 · 📅 31y · 🌍 4775.1mi
-
-https://timeguessr.com`,
+Can you beat 648?
+https://guessdash.com/flagments?c=ab12cd`,
 
   // Gabarit du code du jeu (partages réels #796 et #1210), numéro ramené au 2026-11-25.
   travle: `#travle #1442 +2 (1 hint)

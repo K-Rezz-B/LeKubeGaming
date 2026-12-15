@@ -15,11 +15,14 @@ export const GAME_IDS = [
   'roadle',
   'dailygeo-pays',
   'bordivide',
-  'timeguessr',
+  'flagments',
   'travle',
   'tradle',
 ] as const;
 export type GameId = (typeof GAME_IDS)[number];
+
+/** Jeux retirés : leurs scores encore stockés sont supprimés (fichier JSON) ou ignorés (Postgres). */
+export const RETIRED_GAMES: readonly string[] = ['wonderhop', 'timeguessr'];
 
 export type Details = Record<string, string | number>;
 
@@ -55,13 +58,11 @@ export interface GameDefinition {
  * Roadle : n°1 = 2026-11-15, date de lancement de l'édition France dans le code du jeu.
  */
 export const PUZZLE_ANCHORS: Readonly<
-  Record<'flagle' | 'fermi' | 'roadle' | 'timeguessr' | 'travle' | 'tradle', { number: number; date: IsoDate }>
+  Record<'flagle' | 'fermi' | 'roadle' | 'travle' | 'tradle', { number: number; date: IsoDate }>
 > = {
   flagle: { number: 1716, date: '2026-11-25' },
   fermi: { number: 122, date: '2026-11-25' },
   roadle: { number: 11, date: '2026-11-25' },
-  // Relevé dans la page du jeu le 2026-12-12 (dailyNumber 1291), concorde avec #1213 = 2026-09-25.
-  timeguessr: { number: 1291, date: '2026-12-12' },
   // Code du jeu : n°1 = 2022-12-15 (carte du monde) ; #796 = 2025-02-17 et #1110 = 2025-12-28 vérifiés.
   travle: { number: 1110, date: '2025-12-28' },
   // Code du jeu : START_DATE = 2022-03-06 = #0.
@@ -405,49 +406,54 @@ const bordivide: GameDefinition = {
 };
 
 /**
- * TimeGuessr : 5 photos, lieu + année, total sur 50 000. Deux formats de partage (détaillé par défaut,
- * ou grille) ; les deux commencent par « TimeGuessr #<n> [—] <total>/50,000 ». Seul le daily est numéroté.
+ * Flagments : un drapeau à deviner par petits bouts, 1 000 points au départ (-10 % par ouverture, -20 % par
+ * erreur, 5 erreurs = 0). Même éditeur qu'Extraplot et Bordivide (guessdash.com) : format de partage supposé
+ * identique, aucun partage réel relevé à ce jour.
  */
-const timeguessr: GameDefinition = {
-  id: 'timeguessr',
-  name: 'TimeGuessr',
-  emoji: '⏳',
-  url: 'https://timeguessr.com/',
+const flagments: GameDefinition = {
+  id: 'flagments',
+  name: 'Flagments',
+  emoji: '🚩',
+  url: 'https://guessdash.com/flagments',
   better: 'higher',
-  scoring: 'Score / 50 000 → 27 588 = 55 pts',
-  start: /timeguessr\s*#\s*\d+/gi,
+  scoring: 'Score / 1 000 → 648 = 65 pts',
+  start: /flagments\s*[·•|:–—-]\s*[a-z]{3,9}\.?\s+\d{1,2},?\s+\d{4}/gi,
   parse(block) {
-    const m = requireMatch(
-      /timeguessr\s*#\s*(\d+)\s*[—–-]?\s*(\d{1,3}(?:[,.   ]\d{3})*)\s*\/\s*(\d{1,3}(?:[,.   ]\d{3})*)/i,
+    const d = requireMatch(
+      /flagments\s*[·•|:–—-]\s*([a-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})/i,
       block,
-      'En-tête « TimeGuessr #<n> — <score>/50,000 » introuvable (seule la partie du jour est prise en compte).',
+      'En-tête « Flagments · <date> » introuvable.',
     );
-    const number = Number(m[1]);
-    const score = toInt(m[2] ?? '');
-    const max = toInt(m[3] ?? '');
-    if (!(max > 0) || score > max) throw new ShareParseError('Score TimeGuessr incohérent.');
+    const puzzleDate = requireDate(d[1], d[2], d[3]);
+    // Total imposé (1 000) : un éventuel « 2 / 5 » (erreurs) ne peut pas être pris pour le score.
+    const s = requireMatch(
+      /(?<!\d)(\d{1,3}(?:[,.\s]?\d{3})?)\s*\/\s*1[,.\s]?000(?!\d)/,
+      block,
+      'Score « X / 1,000 » introuvable.',
+    );
+    const score = toInt(s[1] ?? '');
+    const max = 1000;
+    if (score > max) throw new ShareParseError('Score Flagments incohérent.');
 
     const details: Details = { max };
-    // Format détaillé : « 1️⃣ 🏆7,430 · 📅 9y · 🌍 1.9mi » (milliers selon la langue du navigateur).
-    const rounds = [...block.matchAll(/🏆\s*(\d{1,3}(?:[,.   ]\d{3})*|\d+)\s*·\s*📅\s*(\d+)\s*y/gu)].map(
-      (r) => `${NUMBER_FR.format(toInt(r[1] ?? ''))} (${r[2]} an${Number(r[2]) > 1 ? 's' : ''})`,
-    );
-    if (rounds.length > 0) details.rounds = rounds.join(' · ');
-    const grid = gridLines(block.replace(/[🌎📅]/gu, ''));
-    if (grid.length > 0) details.grid = grid.join('\n');
+    const grid = gridLines(block)[0];
+    if (grid) details.grid = grid;
+    const beat = /beat\s*(\d+(?:[.,]\d+)?)\s*%/i.exec(block)?.[1];
+    if (beat) details.beatPercent = Number(beat.replace(',', '.'));
+    const challenge = /guessdash\.com\/flagments\?c=([A-Za-z0-9_-]{1,32})/i.exec(block)?.[1];
+    if (challenge) details.challengeUrl = `https://guessdash.com/flagments?c=${challenge}`;
 
     return {
-      game: 'timeguessr',
-      puzzleDate: dateFromNumber(PUZZLE_ANCHORS.timeguessr, number),
-      puzzleLabel: `#${number}`,
+      game: 'flagments',
+      puzzleDate,
+      puzzleLabel: puzzleDate,
       value: score,
       display: `${NUMBER_FR.format(score)} / ${NUMBER_FR.format(max)}`,
       details,
     };
   },
-  points(value, details) {
-    const max = typeof details.max === 'number' && details.max > 0 ? details.max : 50_000;
-    return clampPoints((100 * value) / max);
+  points(value) {
+    return clampPoints(value / 10);
   },
 };
 
@@ -567,7 +573,7 @@ export const GAMES: Readonly<Record<GameId, GameDefinition>> = {
   roadle,
   'dailygeo-pays': dailygeoPays,
   bordivide,
-  timeguessr,
+  flagments,
   travle,
   tradle,
 };

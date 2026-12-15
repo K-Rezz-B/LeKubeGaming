@@ -134,7 +134,7 @@ describe('API — parcours complet', () => {
         ['roadle', 47, null],
         ['dailygeo-pays', 88, null],
         ['bordivide', 70, null],
-        ['timeguessr', 55, null],
+        ['flagments', 65, null],
         ['travle', 60, null],
         ['tradle', 67, null],
       ],
@@ -171,7 +171,7 @@ describe('API — parcours complet', () => {
         r.rank,
       ]),
       [
-        ['Alice', 684, 1],
+        ['Alice', 694, 1],
         ['Bob', 100, 2],
       ],
     );
@@ -186,7 +186,7 @@ describe('API — parcours complet', () => {
     const week = (await get(`/api/groups/${groupId}/leaderboard?period=week&date=2026-11-25`, alice)).json();
     assert.equal(week.start, '2026-11-23');
     assert.equal(week.end, '2026-11-29');
-    assert.equal(week.overall[0].total, 684);
+    assert.equal(week.overall[0].total, 694);
   });
 
   it('refuse un puzzle trop ancien ou futur', async () => {

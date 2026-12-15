@@ -80,29 +80,34 @@ describe('Store JSON', () => {
     assert.equal(readFileSync(file, 'utf8'), JSON.stringify({ version: 99 }));
   });
 
-  it('migre un fichier v1 en retirant les scores des jeux retirés (Wonderhop)', async () => {
-    const file = join(dir, 'v1.json');
-    const score = (id: number, game: string) => ({ id, ...flagle(1, '2026-11-25'), game });
-    const v1 = {
-      version: 1,
-      nextIds: { user: 2, group: 1, score: 3 },
-      users: [{ id: 1, name: 'Alice', nameKey: 'alice', createdAt: NOW }],
-      sessions: [],
-      loginLinks: [],
-      groups: [],
-      memberships: [],
-      scores: [score(1, 'flagle'), score(2, 'wonderhop')],
-    };
-    writeFileSync(file, JSON.stringify(v1), 'utf8');
-    const store = await Store.open(file);
-    assert.equal(await store.hasScore(1, 'flagle', '2026-11-25'), true);
-    await store.createUser('Bob', 'bob', NOW);
-    await store.close();
-    const saved = JSON.parse(readFileSync(file, 'utf8'));
-    assert.equal(saved.version, 2);
-    assert.deepEqual(
-      saved.scores.map((s: { game: string }) => s.game),
-      ['flagle'],
-    );
-  });
+  for (const [version, retired] of [
+    [1, 'wonderhop'],
+    [2, 'timeguessr'],
+  ] as const) {
+    it(`migre un fichier v${version} en retirant les scores des jeux retirés (${retired})`, async () => {
+      const file = join(dir, `v${version}.json`);
+      const score = (id: number, game: string) => ({ id, ...flagle(1, '2026-11-25'), game });
+      const old = {
+        version,
+        nextIds: { user: 2, group: 1, score: 3 },
+        users: [{ id: 1, name: 'Alice', nameKey: 'alice', createdAt: NOW }],
+        sessions: [],
+        loginLinks: [],
+        groups: [],
+        memberships: [],
+        scores: [score(1, 'flagle'), score(2, retired)],
+      };
+      writeFileSync(file, JSON.stringify(old), 'utf8');
+      const store = await Store.open(file);
+      assert.equal(await store.hasScore(1, 'flagle', '2026-11-25'), true);
+      await store.createUser('Bob', 'bob', NOW);
+      await store.close();
+      const saved = JSON.parse(readFileSync(file, 'utf8'));
+      assert.equal(saved.version, 3);
+      assert.deepEqual(
+        saved.scores.map((s: { game: string }) => s.game),
+        ['flagle'],
+      );
+    });
+  }
 });

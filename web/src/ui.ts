@@ -13,7 +13,7 @@ const MONOGRAMS: Record<GameId, string> = {
   roadle: 'Ro',
   'dailygeo-pays': 'Dg',
   bordivide: 'Bd',
-  timeguessr: 'Tg',
+  flagments: 'Fg',
   travle: 'Tv',
   tradle: 'Td',
 };

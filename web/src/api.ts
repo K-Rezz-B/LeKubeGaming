@@ -8,7 +8,7 @@ export type GameId =
   | 'roadle'
   | 'dailygeo-pays'
   | 'bordivide'
-  | 'timeguessr'
+  | 'flagments'
   | 'travle'
   | 'tradle';
 export type Period = 'day' | 'week' | 'month' | 'all';

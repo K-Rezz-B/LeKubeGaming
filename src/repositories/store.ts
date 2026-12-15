@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { z } from 'zod';
-import { GAME_IDS, type Details, type GameId } from '../domain/games.ts';
+import { GAME_IDS, RETIRED_GAMES, type Details, type GameId } from '../domain/games.ts';
 import type { IsoDate } from '../domain/dates.ts';
 
 /**
@@ -11,21 +11,22 @@ import type { IsoDate } from '../domain/dates.ts';
  * Seul module qui connaît le format du fichier.
  */
 
-const FILE_VERSION = 2;
+const FILE_VERSION = 3;
 
-/** Jeux retirés : leurs scores sont supprimés par la migration v1 → v2. */
-const RETIRED_GAMES: readonly string[] = ['wonderhop'];
+/** Versions dont le format est le même, aux scores de jeux retirés depuis près (v1 : Wonderhop, v2 : TimeGuessr). */
+const MIGRATABLE_VERSIONS: readonly unknown[] = [1, 2];
 
 /** Met un fichier d'une version antérieure au format courant ; les autres formats sont laissés tels quels (refusés ensuite). */
 function migrate(json: unknown): unknown {
-  if (typeof json !== 'object' || json === null || !('version' in json) || json.version !== 1) return json;
-  const v1 = json as { version: number; scores?: unknown };
-  const scores = Array.isArray(v1.scores)
-    ? v1.scores.filter(
+  if (typeof json !== 'object' || json === null || !('version' in json)) return json;
+  if (!MIGRATABLE_VERSIONS.includes(json.version)) return json;
+  const old = json as { version: number; scores?: unknown };
+  const scores = Array.isArray(old.scores)
+    ? old.scores.filter(
         (s: unknown) => !(typeof s === 'object' && s !== null && 'game' in s && RETIRED_GAMES.includes(String(s.game))),
       )
-    : v1.scores;
-  return { ...v1, version: 2, scores };
+    : old.scores;
+  return { ...old, version: FILE_VERSION, scores };
 }
 
 const DetailsSchema = z.record(z.string(), z.union([z.string(), z.number()]));

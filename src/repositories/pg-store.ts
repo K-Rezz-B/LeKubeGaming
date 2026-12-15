@@ -1,4 +1,4 @@
-import { GAME_IDS, type Details, type GameId } from '../domain/games.ts';
+import { GAME_IDS, RETIRED_GAMES, type Details, type GameId } from '../domain/games.ts';
 import type { IsoDate } from '../domain/dates.ts';
 import { NeonHttp, SqlError, type SqlRow } from './neon-http.ts';
 import { UniqueViolation, type Group, type NewScore, type Repository, type StoredScore, type User } from './store.ts';
@@ -84,6 +84,9 @@ const toGroup = (row: SqlRow): Group => ({
   ownerId: int(row, 3),
   memberCount: int(row, 4),
 });
+
+/** Les scores des jeux retirés restent en base mais ne sont plus lus (`toScore` refuse un jeu inconnu). */
+const RETIRED_PARAM = RETIRED_GAMES.join(',');
 
 const SCORE_COLUMNS =
   's.id, s.user_id, s.game, s.puzzle_date, s.puzzle_label, s.value, s.display, s.details, s.submitted_at';
@@ -302,17 +305,18 @@ export class PgStore implements Repository {
   async listGroupScores(groupId: number, start: IsoDate, end: IsoDate): Promise<StoredScore[]> {
     const rows = await this.#db.query(
       `SELECT ${SCORE_COLUMNS} FROM scores s JOIN memberships m ON m.user_id = s.user_id AND m.group_id = $1
-       WHERE s.puzzle_date >= $2 AND s.puzzle_date <= $3`,
-      [groupId, start, end],
+       WHERE s.puzzle_date >= $2 AND s.puzzle_date <= $3
+         AND s.game <> ALL (string_to_array($4, ','))`,
+      [groupId, start, end, RETIRED_PARAM],
     );
     return rows.map(toScore);
   }
 
   async listUserScores(userId: number, limit: number): Promise<StoredScore[]> {
     const rows = await this.#db.query(
-      `SELECT ${SCORE_COLUMNS} FROM scores s WHERE s.user_id = $1
+      `SELECT ${SCORE_COLUMNS} FROM scores s WHERE s.user_id = $1 AND s.game <> ALL (string_to_array($3, ','))
        ORDER BY s.puzzle_date DESC, s.submitted_at DESC LIMIT $2`,
-      [userId, limit],
+      [userId, limit, RETIRED_PARAM],
     );
     return rows.map(toScore);
   }
