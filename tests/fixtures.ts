@@ -48,14 +48,18 @@ I beat 97% of players.
 Can you beat 4,170?
 https://guessdash.com/bordivide?c=mc9ap9`,
 
-  // Format SUPPOSÉ, calqué sur Bordivide (même éditeur) : à remplacer par un partage réel dès que possible.
+  // Partage réel du 2026-12-15, date ramenée au 2026-11-25 comme les autres jeux.
   flagments: `Flagments · Nov 25, 2026
-🟩🟨🟥🟩
-648 / 1,000
-I beat 72% of players.
+Found it with 4 peeks
+⬛⬛⬛⬛⬛⬛
+⬛🟣🟣🟣🟣⬛
+⬛⬛⬛⬛⬛⬛
+⬛⬛⬛⬛⬛⬛
+729 pts · no misses
 
-Can you beat 648?
-https://guessdash.com/flagments?c=ab12cd`,
+Also today: Bordivide 2,306
+Can you do it in fewer peeks?
+https://guessdash.com/flagments?c=yk11b1`,
 
   // Gabarit du code du jeu (partages réels #796 et #1210), numéro ramené au 2026-11-25.
   travle: `#travle #1442 +2 (1 hint)

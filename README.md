@@ -74,7 +74,7 @@ npm run verify    # format:check + lint (tsc) + build + tests — la même comma
 | Roadle        | km parcourus    | `100 × km / km du trajet` → 378 / 801 = 47                                            |
 | DailyGeo Pays | nombre d'essais | `100 × (9 − essais) / 8` → 2 = 88, 9+ = 0, réponse vue = 0                            |
 | Bordivide     | score / 6 000   | `score / 60` → 4 170 = 70                                                             |
-| Flagments     | score / 1 000   | `score / 10` → 648 = 65                                                               |
+| Flagments     | score / 1 000   | `score / 10` → 729 = 73                                                               |
 | Travle        | détours (+N)    | `100 − 15 × détours − 10 × indices` → +2 et 1 indice = 60, perdu = 0 (carte du monde) |
 | Tradle        | essais sur 6    | 1/6 = 100, 2/6 = 83, … 6/6 = 17, X = 0                                                |
 
@@ -109,8 +109,9 @@ Le classement général additionne les points ; à points égaux dans un jeu, la
   `No. 122` et `n°11` = 2026-11-25) dans `PUZZLE_ANCHORS` (`src/domain/games.ts`). Si un jour les
   dates semblent décalées, corriger l'ancrage. Travle et Tradle aussi (ancrages relevés dans le code
   de chaque jeu en décembre 2026).
-- **Formats supposés** : les textes de Travle et Tradle viennent du code des jeux, celui de Flagments est calqué sur
-  Bordivide (même éditeur) ; aucun ne vient encore d'un partage réel du groupe. Si l'un d'eux est refusé, ajouter le texte collé aux tests et ajuster le parseur.
+- **Formats supposés** : les textes de Travle et Tradle viennent du code des jeux, pas encore de partages réels du
+  groupe ; celui de Flagments vient d'un partage réel gagné, la partie perdue reste à voir. Si l'un d'eux est refusé,
+  ajouter le texte collé aux tests et ajuster le parseur.
 - **Jeux retirés** (`RETIRED_GAMES` dans `src/domain/games.ts` : Wonderhop, TimeGuessr) : leurs scores sont supprimés
   du fichier JSON à la migration ; en ligne, ils restent en base mais ne sont plus lus ni comptés.
 - Travle : seule la carte du monde (`#travle #N`) compte ; les autres cartes (`#travle_usa`…) sont ignorées.

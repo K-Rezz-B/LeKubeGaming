@@ -105,27 +105,36 @@ describe('parseurs des textes de partage', () => {
     assert.equal(GAMES.bordivide.points(r.value, r.details), 70);
   });
 
-  it('Flagments : date, score / 1 000, pourcentage battu, défi', () => {
+  it('Flagments : date, score en points, ouvertures, erreurs, grille, défi', () => {
     const r = GAMES.flagments.parse(SHARES.flagments);
     assert.equal(r.puzzleDate, '2026-11-25');
-    assert.equal(r.value, 648);
-    assert.equal(r.display, '648 / 1\u202f000');
-    assert.equal(r.details.beatPercent, 72);
-    assert.equal(r.details.grid, '🟩🟨🟥🟩');
-    assert.equal(r.details.challengeUrl, 'https://guessdash.com/flagments?c=ab12cd');
-    assert.equal(GAMES.flagments.points(r.value, r.details), 65);
+    assert.equal(r.value, 729);
+    assert.equal(r.display, '729 / 1\u202f000');
+    assert.equal(r.details.peeks, 4);
+    assert.equal(r.details.misses, 0);
+    assert.equal(r.details.grid, '⬛⬛⬛⬛⬛⬛\n⬛🟣🟣🟣🟣⬛\n⬛⬛⬛⬛⬛⬛\n⬛⬛⬛⬛⬛⬛');
+    assert.equal(r.details.challengeUrl, 'https://guessdash.com/flagments?c=yk11b1');
+    assert.equal(GAMES.flagments.points(r.value, r.details), 73);
   });
 
-  it('Flagments : score parfait, perdu, score incohérent ou absent', () => {
+  it('Flagments : « Also today: Bordivide » n’est pas pris pour un partage Bordivide', () => {
+    assert.deepEqual(
+      splitShares(SHARES.flagments).map((b) => b.game),
+      ['flagments'],
+    );
+  });
+
+  it('Flagments : score parfait, zéro, erreurs, score incohérent ou absent', () => {
     const parse = (rest: string) => GAMES.flagments.parse(`Flagments · Nov 24, 2026\n${rest}`);
-    const perfect = parse('1,000 / 1,000');
+    const perfect = parse('Found it with 1 peek\n1,000 pts · no misses');
     assert.equal(perfect.puzzleDate, '2026-11-24');
     assert.equal(GAMES.flagments.points(perfect.value, perfect.details), 100);
-    const lost = parse('5 / 5\n0 / 1,000');
-    assert.equal(lost.value, 0);
-    assert.equal(GAMES.flagments.points(lost.value, lost.details), 0);
-    assert.throws(() => parse('1,200 / 1,000'), /incohérent/);
-    assert.throws(() => parse('3 / 5'), /introuvable/);
+    assert.equal(parse('648 pts · 1 miss').details.misses, 1);
+    const zero = parse('0 pts · 5 misses');
+    assert.equal(zero.details.misses, 5);
+    assert.equal(GAMES.flagments.points(zero.value, zero.details), 0);
+    assert.throws(() => parse('1,200 pts'), /incohérent/);
+    assert.throws(() => parse('Also today: Bordivide 2,306'), /introuvable/);
   });
 
   it('TimeGuessr, retiré, n’est plus reconnu', () => {

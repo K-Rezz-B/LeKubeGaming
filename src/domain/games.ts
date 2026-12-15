@@ -407,8 +407,8 @@ const bordivide: GameDefinition = {
 
 /**
  * Flagments : un drapeau à deviner par petits bouts, 1 000 points au départ (-10 % par ouverture, -20 % par
- * erreur, 5 erreurs = 0). Même éditeur qu'Extraplot et Bordivide (guessdash.com) : format de partage supposé
- * identique, aucun partage réel relevé à ce jour.
+ * erreur, 5 erreurs = 0). Même en-tête qu'Extraplot et Bordivide (guessdash.com), mais score en « 729 pts ».
+ * Format relevé sur un partage réel gagné du 2026-12-15 ; aucun partage perdu relevé à ce jour.
  */
 const flagments: GameDefinition = {
   id: 'flagments',
@@ -416,7 +416,7 @@ const flagments: GameDefinition = {
   emoji: '🚩',
   url: 'https://guessdash.com/flagments',
   better: 'higher',
-  scoring: 'Score / 1 000 → 648 = 65 pts',
+  scoring: 'Score / 1 000 → 729 = 73 pts',
   start: /flagments\s*[·•|:–—-]\s*[a-z]{3,9}\.?\s+\d{1,2},?\s+\d{4}/gi,
   parse(block) {
     const d = requireMatch(
@@ -425,21 +425,23 @@ const flagments: GameDefinition = {
       'En-tête « Flagments · <date> » introuvable.',
     );
     const puzzleDate = requireDate(d[1], d[2], d[3]);
-    // Total imposé (1 000) : un éventuel « 2 / 5 » (erreurs) ne peut pas être pris pour le score.
     const s = requireMatch(
-      /(?<!\d)(\d{1,3}(?:[,.\s]?\d{3})?)\s*\/\s*1[,.\s]?000(?!\d)/,
+      /(?<!\d)(\d{1,3}(?:[,.\s]?\d{3})?)\s*(?:pts|points?)\b/i,
       block,
-      'Score « X / 1,000 » introuvable.',
+      'Score « X pts » introuvable.',
     );
     const score = toInt(s[1] ?? '');
     const max = 1000;
     if (score > max) throw new ShareParseError('Score Flagments incohérent.');
 
     const details: Details = { max };
-    const grid = gridLines(block)[0];
-    if (grid) details.grid = grid;
-    const beat = /beat\s*(\d+(?:[.,]\d+)?)\s*%/i.exec(block)?.[1];
-    if (beat) details.beatPercent = Number(beat.replace(',', '.'));
+    const peeks = /(\d+)\s*peeks?\b/i.exec(block)?.[1];
+    if (peeks) details.peeks = Number(peeks);
+    const misses = /\b(no|\d+)\s*miss(?:es)?\b/i.exec(block)?.[1];
+    if (misses) details.misses = misses.toLowerCase() === 'no' ? 0 : Number(misses);
+    // Le drapeau : carrés noirs (caché) et ronds (ouvertures), que gridLines ne connaît pas.
+    const grid = block.match(/^[⬛⬜🟣🟢🟡🟠🔴🔵🟤⚫⚪🟩🟨🟧🟥🟦🟪🟫]+[^\S\n]*$/gmu);
+    if (grid) details.grid = grid.map((line) => line.trim()).join('\n');
     const challenge = /guessdash\.com\/flagments\?c=([A-Za-z0-9_-]{1,32})/i.exec(block)?.[1];
     if (challenge) details.challengeUrl = `https://guessdash.com/flagments?c=${challenge}`;
 
