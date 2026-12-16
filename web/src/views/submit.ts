@@ -1,8 +1,9 @@
-import { api, type AnalyzedItem, type BrokenRecord } from '../api.js';
+import { api, type AnalyzedItem, type BrokenRecord, type NewBadge } from '../api.js';
 import { gameById, type Ctx } from '../context.js';
 import { busy, canUseClipboardApi, errorText, formatShort, h, haptic, toast } from '../dom.js';
 import { icon } from '../icons.js';
 import { gameMark } from '../ui.js';
+import { profilePath } from './players.js';
 
 const PREVIEW_DELAY_MS = 350;
 
@@ -43,6 +44,15 @@ function announceRecords(ctx: Ctx, groupId: number, records: BrokenRecord[]): vo
   };
   announce('personal', 'Ton record est battu');
   announce('group', 'Nouveau record du groupe');
+}
+
+function announceBadges(ctx: Ctx, groupId: number, badges: NewBadge[]): void {
+  const me = ctx.me;
+  if (!me || badges.length === 0) return;
+  const label = badges.length > 1 ? 'Badges gagnés' : 'Badge gagné';
+  toast(`${label} : ${badges.map((b) => b.name).join(', ')}`, 'success', {
+    action: { label: 'Voir', run: () => ctx.navigate(profilePath(groupId, me.user.id)) },
+  });
 }
 
 /** Carte « Coller mes résultats » : collage, aperçu en direct, validation. */
@@ -134,7 +144,7 @@ export function submitPanel(ctx: Ctx, groupId: number, onSaved: () => Promise<vo
   submit.addEventListener('click', async () => {
     const restore = busy(submit, 'Enregistrement…');
     try {
-      const { created, rejected, records } = await api.submit(textarea.value, groupId);
+      const { created, rejected, records, badges } = await api.submit(textarea.value, groupId);
       if (created.length > 0) {
         const total = created.reduce((sum, s) => sum + s.points, 0);
         haptic('success');
@@ -142,6 +152,7 @@ export function submitPanel(ctx: Ctx, groupId: number, onSaved: () => Promise<vo
           `${created.length} résultat${created.length > 1 ? 's' : ''} enregistré${created.length > 1 ? 's' : ''} · +${total} pts`,
         );
         announceRecords(ctx, groupId, records);
+        announceBadges(ctx, groupId, badges);
       }
       restore();
       if (rejected.length === 0) {

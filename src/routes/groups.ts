@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { isIsoDate, PERIODS } from '../domain/dates.ts';
 import { notFound } from '../domain/errors.ts';
 import { createGroup, getLeaderboard, joinByInvite, regenerateInvite } from '../services/groups.ts';
+import { getProfile, getRecap } from '../services/players.ts';
 import { getRecords } from '../services/records.ts';
 import { currentUser, groupDto, IdParams, InviteCodeSchema, today, type Deps } from './context.ts';
 
@@ -18,6 +19,10 @@ const LeaderboardQuery = z.object({
   period: z.enum(PERIODS).default('day'),
   date: z.string().refine(isIsoDate, { error: 'Date attendue au format AAAA-MM-JJ.' }).optional(),
 });
+
+const PlayerParams = IdParams.extend({ playerId: z.coerce.number().int().positive() });
+
+const RecapQuery = LeaderboardQuery.pick({ date: true });
 
 const InviteParams = z.object({ code: InviteCodeSchema });
 
@@ -43,6 +48,21 @@ export function registerGroupRoutes(app: FastifyInstance, deps: Deps): void {
     const user = await currentUser(deps, request);
     const { id } = IdParams.parse(request.params);
     return getRecords(deps.store, id, user, today(deps));
+  });
+
+  /** Fiche d'un membre : courbe, série, badges, jeux, face-à-face. */
+  app.get('/api/groups/:id/players/:playerId', async (request) => {
+    const user = await currentUser(deps, request);
+    const { id, playerId } = PlayerParams.parse(request.params);
+    return getProfile(deps.store, id, user, playerId, today(deps));
+  });
+
+  /** Récap d'une semaine ; sans date, la semaine en cours, ou la précédente si rien n'y est encore joué. */
+  app.get('/api/groups/:id/recap', async (request) => {
+    const user = await currentUser(deps, request);
+    const { id } = IdParams.parse(request.params);
+    const { date } = RecapQuery.parse(request.query);
+    return getRecap(deps.store, id, user, date ?? null, today(deps));
   });
 
   app.post('/api/groups/:id/invite', async (request) => {

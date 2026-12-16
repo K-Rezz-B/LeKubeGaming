@@ -109,3 +109,8 @@ export function shiftPeriod(period: Period, anchor: IsoDate, direction: -1 | 1):
       return null;
   }
 }
+
+/** Samedi ou dimanche. */
+export function isWeekend(iso: IsoDate): boolean {
+  return toUtc(iso).getUTCDay() % 6 === 0;
+}

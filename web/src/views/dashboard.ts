@@ -8,6 +8,7 @@ import { topbar } from './layout.js';
 import { historyPanel, invitePanel, todayPanel } from './panels.js';
 import { gameCards, overallCard, periodBar } from './standings.js';
 import { submitPanel } from './submit.js';
+import { recapCard } from './week.js';
 
 const PERIODS: readonly Period[] = ['day', 'week', 'month', 'all'];
 
@@ -43,7 +44,7 @@ function celebrateSlam(ctx: Ctx, scores: Score[], today: string): void {
   const figure = h('span', { class: 'slam-figure' }, '0');
   haptic('success');
   const dialog = openDialog(
-    'Grand chelem du jour',
+    'Journée complète',
     h(
       'div',
       { class: 'slam' },
@@ -81,6 +82,7 @@ export async function renderDashboard(ctx: Ctx, groupId: number): Promise<void> 
   const today = h('div', { class: 'slot o-today' });
   const invite = h('div', { class: 'slot o-invite' });
   const historySlot = h('div', { class: 'slot o-history' });
+  const recapSlot = h('div', { class: 'slot o-recap' });
   const boardSlot = h(
     'div',
     { class: 'slot o-board stack-lg' },
@@ -99,7 +101,7 @@ export async function renderDashboard(ctx: Ctx, groupId: number): Promise<void> 
     h(
       'main',
       { class: 'dashboard' },
-      h('div', { class: 'col-main' }, boardSlot, gamesSlot),
+      h('div', { class: 'col-main' }, recapSlot, boardSlot, gamesSlot),
       h(
         'aside',
         { class: 'col-side', 'aria-label': 'Mes résultats et mon groupe' },
@@ -164,9 +166,9 @@ export async function renderDashboard(ctx: Ctx, groupId: number): Promise<void> 
         writeQuery(period, date);
         void reloadBoard();
       }),
-      overallCard(ctx, board),
+      overallCard(ctx, group.id, board),
     );
-    gamesSlot.replaceChildren(gameCards(ctx, board));
+    gamesSlot.replaceChildren(gameCards(ctx, group.id, board));
   };
 
   const reloadBoard = async (): Promise<void> => {
@@ -180,5 +182,14 @@ export async function renderDashboard(ctx: Ctx, groupId: number): Promise<void> 
     }
   };
 
-  await reloadAll();
+  const announceRecap = async (): Promise<void> => {
+    try {
+      const card = await recapCard(group.id, me.today);
+      if (card) recapSlot.replaceChildren(card);
+    } catch {
+      // Simple annonce : en échec, le classement affiche déjà l'erreur et la page Semaine reste accessible.
+    }
+  };
+
+  await Promise.all([reloadAll(), announceRecap()]);
 }

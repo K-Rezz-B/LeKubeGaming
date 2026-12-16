@@ -19,7 +19,7 @@ export interface RecordRow {
 export type Records = Record<GameId, RecordRow[]>;
 
 /** Positif si `a` bat `b` : les points du jeu d'abord, puis la métrique brute. 0 = égalité. */
-function compareResults(a: ScoreEntry, b: ScoreEntry): number {
+export function compareResults(a: ScoreEntry, b: ScoreEntry): number {
   const points = pointsFor(a.game, a.value, a.details) - pointsFor(b.game, b.value, b.details);
   if (points !== 0) return points;
   if (isBetter(a.game, a.value, b.value)) return 1;
@@ -35,7 +35,7 @@ function precedes(a: RecordEntry, b: RecordEntry): boolean {
   return diff > 0 || (diff === 0 && isEarlier(a, b));
 }
 
-function bestOf(scores: RecordEntry[]): RecordEntry | null {
+export function bestOf(scores: RecordEntry[]): RecordEntry | null {
   return scores.reduce<RecordEntry | null>((best, s) => (best === null || precedes(s, best) ? s : best), null);
 }
 

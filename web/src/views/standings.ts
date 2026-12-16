@@ -3,6 +3,7 @@ import type { Ctx } from '../context.js';
 import { capitalize, countUp, formatMonth, formatShort, h, haptic, relativeDay } from '../dom.js';
 import { icon } from '../icons.js';
 import { emptyState, gameMark } from '../ui.js';
+import { playerLink, streakTag, youTag } from './players.js';
 
 const PERIOD_TABS: readonly [Period, string][] = [
   ['day', 'Jour'],
@@ -107,20 +108,26 @@ function gameCell(cell: GameCell | undefined, period: Period): HTMLElement {
   return h('td', { class: 'cell' }, h('span', { class: 'pts' }, cell.points), h('span', { class: 'res' }, detail));
 }
 
-function overallRow(ctx: Ctx, row: OverallRow, period: Period): HTMLElement {
+function overallRow(ctx: Ctx, groupId: number, board: Leaderboard, row: OverallRow): HTMLElement {
   const isMe = row.player.id === ctx.me?.user.id;
   return h(
     'tr',
     { class: isMe ? 'me' : null },
     h('td', { class: 'c-rank' }, rankBadge(row.rank)),
-    h('th', { class: 'player', scope: 'row' }, row.player.name, isMe ? h('span', { class: 'you' }, 'toi') : null),
-    ctx.games.map((g) => gameCell(row.byGame[g.id], period)),
+    h(
+      'th',
+      { class: 'player', scope: 'row' },
+      playerLink(groupId, row.player),
+      youTag(ctx, row.player.id),
+      streakTag(board.streaks[row.player.id]),
+    ),
+    ctx.games.map((g) => gameCell(row.byGame[g.id], board.period)),
     h('td', { class: 'total' }, row.played > 0 ? row.total : '–'),
   );
 }
 
 /** Podium : les trois premiers en grands chiffres (le moment de l'écran). */
-function podium(ctx: Ctx, rows: OverallRow[], maxPoints: number): HTMLElement | null {
+export function podium(ctx: Ctx, groupId: number, rows: OverallRow[], maxPoints: number): HTMLElement | null {
   const top = rows.filter((r) => r.played > 0 && r.rank !== null).slice(0, 3);
   if (top.length === 0) return null;
   const leader = top[0]?.total ?? 0;
@@ -135,7 +142,7 @@ function podium(ctx: Ctx, rows: OverallRow[], maxPoints: number): HTMLElement | 
         'li',
         { class: `podium-slot p${i + 1}${row.player.id === ctx.me?.user.id ? ' me' : ''}` },
         h('span', { class: 'podium-rank' }, `${row.rank ?? '–'}`),
-        h('span', { class: 'podium-name' }, row.player.name),
+        h('span', { class: 'podium-name' }, playerLink(groupId, row.player)),
         h('span', { class: 'podium-figure' }, value, h('span', { class: 'podium-unit' }, 'pts')),
         h(
           'span',
@@ -154,7 +161,7 @@ function podium(ctx: Ctx, rows: OverallRow[], maxPoints: number): HTMLElement | 
   );
 }
 
-export function overallCard(ctx: Ctx, board: Leaderboard): HTMLElement {
+export function overallCard(ctx: Ctx, groupId: number, board: Leaderboard): HTMLElement {
   const anyScore = board.overall.some((r) => r.played > 0);
   const maxPoints = board.period === 'day' ? ctx.games.length * 100 : 0;
   return h(
@@ -167,7 +174,7 @@ export function overallCard(ctx: Ctx, board: Leaderboard): HTMLElement {
       h('span', { class: 'meta' }, `${ctx.games.length * 100} pts max par jour`),
     ),
     anyScore
-      ? podium(ctx, board.overall, maxPoints)
+      ? podium(ctx, groupId, board.overall, maxPoints)
       : emptyState({
           mood: 'sleep',
           title: 'Personne n’a encore joué sur cette période',
@@ -202,27 +209,27 @@ export function overallCard(ctx: Ctx, board: Leaderboard): HTMLElement {
         h(
           'tbody',
           null,
-          board.overall.map((row) => overallRow(ctx, row, board.period)),
+          board.overall.map((row) => overallRow(ctx, groupId, board, row)),
         ),
       ),
     ),
   );
 }
 
-function gameRowItem(ctx: Ctx, row: GameRow, period: Period): HTMLElement {
+function gameRowItem(ctx: Ctx, groupId: number, row: GameRow, period: Period): HTMLElement {
   const isMe = row.player.id === ctx.me?.user.id;
   const detail = period === 'day' ? row.best : `${row.count} × · moy. ${row.average} · meilleur ${row.best}`;
   return h(
     'li',
     { class: isMe ? 'me' : null },
     rankBadge(row.rank),
-    h('span', { class: 'name' }, row.player.name),
+    h('span', { class: 'name' }, playerLink(groupId, row.player)),
     h('span', { class: 'res' }, detail),
     h('span', { class: 'pts' }, row.points),
   );
 }
 
-export function gameCards(ctx: Ctx, board: Leaderboard): HTMLElement {
+export function gameCards(ctx: Ctx, groupId: number, board: Leaderboard): HTMLElement {
   return h(
     'section',
     { class: 'card games-card' },
@@ -251,7 +258,7 @@ export function gameCards(ctx: Ctx, board: Leaderboard): HTMLElement {
             ? h(
                 'ol',
                 { class: 'mini-board' },
-                rows.map((row) => gameRowItem(ctx, row, board.period)),
+                rows.map((row) => gameRowItem(ctx, groupId, row, board.period)),
               )
             : h('p', { class: 'quiet' }, 'Aucun résultat sur cette période'),
           h('p', { class: 'scoring' }, game.scoring),

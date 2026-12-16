@@ -12,8 +12,9 @@ describe('PgStore', () => {
     const store = new PgStore('postgres://u:p@ep-test.example.invalid/db');
     await store.listGroupScores(1, '2026-11-25', '2026-11-25');
     await store.listUserScores(1, 50);
+    await store.listPlayDates(1);
 
-    assert.equal(sent.length, 2);
+    assert.equal(sent.length, 3);
     for (const { query, params } of sent) {
       const index = Number(/s\.game <> ALL \(string_to_array\(\$(\d+), ','\)\)/.exec(query)?.[1]);
       assert.equal(params[index - 1], 'wonderhop,timeguessr');

@@ -3,6 +3,7 @@ import type { Ctx } from '../context.js';
 import { busy, confirmDialog, copyText, errorText, h, openDialog, toast } from '../dom.js';
 import { icon, type IconName } from '../icons.js';
 import { themeToggle } from '../ui.js';
+import { profilePath } from './players.js';
 
 /** Marque plate : un cube isométrique (trois faces) + le nom. */
 function cubeMark(): SVGElement {
@@ -59,14 +60,15 @@ function menuItem(label: string, iconName: IconName, run: () => void, danger = f
   );
 }
 
-export type GroupPage = 'board' | 'records';
+export type GroupPage = 'board' | 'records' | 'week';
 
 const GROUP_PAGES: Readonly<Record<GroupPage, { label: string; suffix: string }>> = {
   board: { label: 'Classement', suffix: '' },
   records: { label: 'Records', suffix: '/records' },
+  week: { label: 'Semaine', suffix: '/semaine' },
 };
 
-function groupNav(groupId: number, current: GroupPage): HTMLElement {
+function groupNav(groupId: number, current: GroupPage | null): HTMLElement {
   const link = (page: GroupPage): HTMLElement =>
     h(
       'a',
@@ -77,11 +79,11 @@ function groupNav(groupId: number, current: GroupPage): HTMLElement {
       },
       GROUP_PAGES[page].label,
     );
-  return h('nav', { class: 'topnav', 'aria-label': 'Pages du groupe' }, link('board'), link('records'));
+  return h('nav', { class: 'topnav', 'aria-label': 'Pages du groupe' }, link('board'), link('records'), link('week'));
 }
 
-/** Barre du haut : marque, sélecteur de groupe, pages du groupe, thème, menu du joueur. */
-export function topbar(ctx: Ctx, activeGroupId: number | null = null, page: GroupPage = 'board'): HTMLElement {
+/** Barre du haut : marque, sélecteur de groupe, pages du groupe (null = hors menu, ex. un profil), thème, joueur. */
+export function topbar(ctx: Ctx, activeGroupId: number | null = null, page: GroupPage | null = 'board'): HTMLElement {
   const me = ctx.me;
   const left = h('div', { class: 'topbar-left' }, brand());
   const right = h('div', { class: 'topbar-right' }, themeToggle());
@@ -111,7 +113,7 @@ export function topbar(ctx: Ctx, activeGroupId: number | null = null, page: Grou
               {
                 class: g.id === activeGroupId ? 'menu-item current' : 'menu-item',
                 // Changer de groupe garde la page ouverte.
-                href: `/g/${g.id}${GROUP_PAGES[page].suffix}`,
+                href: `/g/${g.id}${page ? GROUP_PAGES[page].suffix : ''}`,
                 'data-link': true,
                 role: 'menuitem',
                 'aria-current': g.id === activeGroupId ? 'page' : null,
@@ -134,6 +136,7 @@ export function topbar(ctx: Ctx, activeGroupId: number | null = null, page: Grou
     if (active) left.after(groupNav(active.id, page));
   }
 
+  const profileGroup = activeGroupId ?? me.groups[0]?.id;
   const userMenu: HTMLDetailsElement = dismissable(
     h(
       'details',
@@ -148,6 +151,12 @@ export function topbar(ctx: Ctx, activeGroupId: number | null = null, page: Grou
         'div',
         { class: 'menu-panel right', role: 'menu' },
         h('p', { class: 'menu-label' }, `Connecté en tant que ${me.user.name}`),
+        profileGroup === undefined
+          ? null
+          : menuItem('Mon profil', 'user', () => {
+              userMenu.open = false;
+              ctx.navigate(profilePath(profileGroup, me.user.id));
+            }),
         menuItem('Changer de pseudo', 'edit', () => {
           userMenu.open = false;
           openRenameDialog(ctx, me.user.name);

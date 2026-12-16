@@ -3,6 +3,7 @@ import { gameById, type Ctx } from '../context.js';
 import { busy, confirmDialog, copyText, errorText, formatShort, h, haptic, toast } from '../dom.js';
 import { icon } from '../icons.js';
 import { emptyState, gameMark } from '../ui.js';
+import { playerLink } from './players.js';
 import { puzzleText } from './submit.js';
 
 /** « Jeux du jour » : lien vers chaque jeu et état de ma partie du jour. */
@@ -120,7 +121,12 @@ export function invitePanel(group: Group, members: User[], onRegenerated: () => 
       'ul',
       { class: 'members', 'aria-label': 'Membres' },
       members.map((m) =>
-        h('li', null, h('span', { class: 'avatar sm', 'aria-hidden': 'true' }, m.name.charAt(0).toUpperCase()), m.name),
+        h(
+          'li',
+          null,
+          h('span', { class: 'avatar sm', 'aria-hidden': 'true' }, m.name.charAt(0).toUpperCase()),
+          playerLink(group.id, m),
+        ),
       ),
     ),
   );

@@ -13,7 +13,14 @@ import type { Deps } from './routes/context.ts';
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 
 /** Pages de l'application monopage : toutes servent index.html. */
-const SPA_ROUTES = ['/join/:code', '/login/:token', '/g/:id', '/g/:id/records'];
+const SPA_ROUTES = [
+  '/join/:code',
+  '/login/:token',
+  '/g/:id',
+  '/g/:id/records',
+  '/g/:id/semaine',
+  '/g/:id/joueur/:playerId',
+];
 
 const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'content-security-policy':

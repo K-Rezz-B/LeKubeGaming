@@ -6,7 +6,9 @@ import { applyTheme, storedTheme, watchConnection } from './ui.js';
 import { renderJoin, renderLogin, renderProblem } from './views/access.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderFirstGroup, renderWelcome } from './views/home.js';
+import { renderProfile } from './views/profile.js';
 import { renderRecords } from './views/records.js';
+import { renderWeek } from './views/week.js';
 
 // Thème appliqué avant tout rendu (le CSS par défaut est sombre).
 applyTheme(storedTheme());
@@ -51,6 +53,12 @@ async function route(): Promise<void> {
   const records = /^\/g\/(\d+)\/records$/.exec(path);
   if (records?.[1]) return renderRecords(ctx, Number(records[1]));
 
+  const week = /^\/g\/(\d+)\/semaine$/.exec(path);
+  if (week?.[1]) return renderWeek(ctx, Number(week[1]));
+
+  const player = /^\/g\/(\d+)\/joueur\/(\d+)$/.exec(path);
+  if (player?.[1] && player[2]) return renderProfile(ctx, Number(player[1]), Number(player[2]));
+
   if (path !== '/') {
     return renderProblem(ctx, {
       mood: 'lost',
@@ -70,7 +78,7 @@ document.addEventListener('click', (event) => {
   const target = event.target instanceof Element ? event.target.closest('a[data-link]') : null;
   if (!(target instanceof HTMLAnchorElement) || event.ctrlKey || event.metaKey || event.shiftKey) return;
   event.preventDefault();
-  ctx.navigate(target.pathname);
+  ctx.navigate(target.pathname + target.search);
 });
 
 window.addEventListener('popstate', () => void route());

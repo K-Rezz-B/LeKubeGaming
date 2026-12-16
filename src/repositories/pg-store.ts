@@ -1,7 +1,15 @@
 import { GAME_IDS, RETIRED_GAMES, type Details, type GameId } from '../domain/games.ts';
 import type { IsoDate } from '../domain/dates.ts';
 import { NeonHttp, SqlError, type SqlRow } from './neon-http.ts';
-import { UniqueViolation, type Group, type NewScore, type Repository, type StoredScore, type User } from './store.ts';
+import {
+  UniqueViolation,
+  type Group,
+  type NewScore,
+  type PlayDate,
+  type Repository,
+  type StoredScore,
+  type User,
+} from './store.ts';
 
 /**
  * Persistance Postgres (Neon) pour la version en ligne : même contrat que le `Store` JSON.
@@ -310,6 +318,16 @@ export class PgStore implements Repository {
       [groupId, start, end, RETIRED_PARAM],
     );
     return rows.map(toScore);
+  }
+
+  async listPlayDates(groupId: number): Promise<PlayDate[]> {
+    const rows = await this.#db.query(
+      `SELECT DISTINCT s.user_id, s.puzzle_date FROM scores s
+       JOIN memberships m ON m.user_id = s.user_id AND m.group_id = $1
+       WHERE s.game <> ALL (string_to_array($2, ','))`,
+      [groupId, RETIRED_PARAM],
+    );
+    return rows.map((row) => ({ userId: int(row, 0), puzzleDate: text(row, 1) }));
   }
 
   async listUserScores(userId: number, limit: number): Promise<StoredScore[]> {

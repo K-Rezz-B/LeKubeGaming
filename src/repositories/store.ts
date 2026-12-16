@@ -104,6 +104,12 @@ export interface StoredScore {
   submittedAt: string;
 }
 
+/** Jour où un joueur a enregistré au moins une partie. */
+export interface PlayDate {
+  userId: number;
+  puzzleDate: IsoDate;
+}
+
 export interface NewScore {
   userId: number;
   game: GameId;
@@ -375,6 +381,13 @@ export class Store {
       .map(toScore);
   }
 
+  /** Jours joués par chaque membre (sans le détail des parties), pour les séries. */
+  async listPlayDates(groupId: number): Promise<PlayDate[]> {
+    const scores = await this.listGroupScores(groupId, '0001-01-01', '9999-12-31');
+    const days = new Map(scores.map((s) => [`${s.userId}|${s.puzzleDate}`, s]));
+    return [...days.values()].map(({ userId, puzzleDate }) => ({ userId, puzzleDate }));
+  }
+
   async listUserScores(userId: number, limit: number): Promise<StoredScore[]> {
     return this.#data.scores
       .filter((s) => s.userId === userId)
@@ -418,6 +431,7 @@ export type Repository = Pick<
   | 'insertScore'
   | 'hasScore'
   | 'listGroupScores'
+  | 'listPlayDates'
   | 'listUserScores'
   | 'deleteScore'
 >;

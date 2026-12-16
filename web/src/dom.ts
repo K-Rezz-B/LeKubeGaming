@@ -170,7 +170,12 @@ export async function copyText(text: string, input?: HTMLInputElement, button?: 
     }
   } catch {
     input?.select();
-    toast('Copie automatique impossible : le lien est sélectionné, fais Ctrl+C', 'error');
+    toast(
+      input
+        ? 'Copie automatique impossible : le lien est sélectionné, fais Ctrl+C'
+        : 'Copie impossible dans ce navigateur',
+      'error',
+    );
   }
 }
 

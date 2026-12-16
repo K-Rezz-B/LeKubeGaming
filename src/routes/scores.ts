@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { AppError, notFound } from '../domain/errors.ts';
+import { BADGES, newBadges } from '../domain/badges.ts';
 import { brokenRecords } from '../domain/records.ts';
 import { allGroupScores } from '../services/records.ts';
 import { analyzeShares, submitShares } from '../services/scores.ts';
@@ -15,7 +16,7 @@ const ShareBody = z.object({
 });
 
 const SubmitBody = ShareBody.extend({
-  /** Groupe ouvert à l'écran, pour annoncer les records battus (le score, lui, compte dans tous les groupes). */
+  /** Groupe ouvert à l'écran, pour annoncer les records battus et les badges gagnés (le score, lui, compte dans tous les groupes). */
   groupId: z.number().int().positive().optional(),
 });
 
@@ -39,9 +40,10 @@ export function registerScoreRoutes(app: FastifyInstance, deps: Deps): void {
   app.post('/api/scores', async (request, reply) => {
     const user = await currentUser(deps, request);
     const { text, groupId } = SubmitBody.parse(request.body);
-    // Lu avant l'écriture : les records se comparent à l'état d'avant.
+    // Lu avant l'écriture : records et badges se comparent à l'état d'avant.
     const before = groupId === undefined ? [] : await allGroupScores(deps.store, groupId, user, today(deps));
     const { created, rejected } = await submitShares(deps.store, user.id, text, today(deps), deps.clock());
+    const badges = groupId === undefined ? [] : newBadges(user.id, before, created, today(deps));
     if (created.length === 0 && rejected.length === 0) throw nothingRecognized();
     request.log.info(
       { userId: user.id, created: created.map((s) => s.game), rejected: rejected.length },
@@ -51,6 +53,7 @@ export function registerScoreRoutes(app: FastifyInstance, deps: Deps): void {
       created: created.map(scoreDto),
       rejected: rejected.map(analyzedDto),
       records: brokenRecords(user.id, before, created),
+      badges: BADGES.filter((b) => badges.includes(b.id)).map(({ id, name }) => ({ id, name })),
     });
   });
 

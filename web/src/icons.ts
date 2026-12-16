@@ -7,7 +7,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 type Shape = [tag: 'path' | 'circle' | 'rect' | 'polyline' | 'line', attrs: Record<string, string | number>];
 
-function svg(tag: string, attrs: Record<string, string | number>): SVGElement {
+export function svg(tag: string, attrs: Record<string, string | number>): SVGElement {
   const el = document.createElementNS(SVG_NS, tag);
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
   return el;
@@ -52,6 +52,17 @@ const ICONS = {
     p('M11 5.1A15 15 0 0 1 22 8.8'),
     p('M12 20h.01'),
   ],
+  user: [['circle', { cx: 12, cy: 8, r: 4 }], p('M4.5 20.5a7.5 7.5 0 0 1 15 0')],
+  flame: [p('M12 3c.6 3.6 6 5.8 6 11a6 6 0 0 1-12 0c0-2 .9-3.6 2.2-4.8.4 1.6 1.2 2.4 2.1 2.6C10 8.6 10.2 5.6 12 3Z')],
+  trophy: [
+    p('M8 4h8v6a4 4 0 0 1-8 0Z'),
+    p('M8 6H4.5a3.5 3.5 0 0 0 3.7 4'),
+    p('M16 6h3.5a3.5 3.5 0 0 1-3.7 4'),
+    p('M12 14v4'),
+    p('M8.5 20.5h7'),
+  ],
+  target: [['circle', { cx: 12, cy: 12, r: 8.5 }], ['circle', { cx: 12, cy: 12, r: 4 }], p('M12 12h.01')],
+  layers: [p('m12 3.5 9 4.5-9 4.5L3 8Z'), p('m3 12.5 9 4.5 9-4.5'), p('m3 17 9 4.5 9-4.5')],
   info: [['circle', { cx: 12, cy: 12, r: 9 }], p('M12 11v5'), p('M12 8h.01')],
 } satisfies Record<string, Shape[]>;
 

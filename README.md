@@ -82,10 +82,28 @@ Le classement général additionne les points ; à points égaux dans un jeu, la
 
 ### Records
 
-La page **Records** d'un groupe (`/g/<id>/records`) montre le meilleur résultat de chacun depuis le début, par jeu ou par
-joueur : points du jeu d'abord, métrique brute ensuite, ex aequo au même rang (le premier à l'avoir fait en tête). À la
+La page **Records** d'un groupe (`/g/<id>/records`) montre le meilleur résultat de chacun depuis le début, jeu par
+jeu : points du jeu d'abord, métrique brute ensuite, ex aequo au même rang (le premier à l'avoir fait en tête). À la
 validation, un message signale un record personnel ou du groupe battu ; une égalité ou une première partie à un jeu
 n'annonce rien.
+
+### Profil, séries, badges et face-à-face
+
+Cliquer sur un nom ouvre son **profil** (`/g/<id>/joueur/<id>`). Tout y est recalculé depuis les scores, rien n'est stocké.
+
+- **Série** : jours ouvrés d'affilée avec au moins une partie. Le week-end ne casse rien (y jouer ajoute un jour), la
+  journée en cours non plus ; un férié ou un congé, si. Affichée au classement à partir de 3 jours.
+- **Badges** (`src/domain/badges.ts`) : régularité, victoires, exploits, volume. Une victoire, une semaine ou un grand
+  chelem ne compte qu'une fois la journée ou la semaine finie. « Touche-à-tout » suit la liste des jeux : en ajouter un
+  le remet en jeu.
+- **Face-à-face** : un point par jeu et par jour joué par les deux ; une absence n'est pas une défaite.
+- **Courbe** : points par jour sur 30 jours, jusqu'à hier, avec la moyenne du groupe.
+
+### Semaine
+
+La page **Semaine** (`/g/<id>/semaine`) résume une semaine : podium, plus belle perf et pire raté (écart avec la moyenne
+habituelle du joueur au jeu, 3 parties avant au minimum), remontada, records battus et badges gagnés, avec un texte à
+copier. Une carte l'annonce sur le classement jusqu'à ce qu'elle soit ouverte ou fermée.
 
 ## Données
 

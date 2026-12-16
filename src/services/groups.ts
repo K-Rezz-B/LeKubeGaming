@@ -1,7 +1,8 @@
 import { periodRange, shiftPeriod, type IsoDate, type Period } from '../domain/dates.ts';
 import { forbidden, notFound } from '../domain/errors.ts';
 import { computeStandings, type Standings } from '../domain/leaderboard.ts';
-import { UniqueViolation, type Group, type Repository, type User } from '../repositories/store.ts';
+import { computeStreak } from '../domain/streaks.ts';
+import { UniqueViolation, type Group, type PlayDate, type Repository, type User } from '../repositories/store.ts';
 import { newInviteCode } from './auth.ts';
 
 const MAX_CODE_ATTEMPTS = 5;
@@ -53,6 +54,22 @@ export interface LeaderboardView extends Standings {
   /** null quand la période suivante est entièrement dans le futur. */
   next: IsoDate | null;
   members: User[];
+  /** Série en cours de chaque joueur (absente à zéro), la même quelle que soit la période affichée. */
+  streaks: Record<number, number>;
+}
+
+/** Séries en cours, par identifiant de joueur. */
+function currentStreaks(playDates: PlayDate[], today: IsoDate): Record<number, number> {
+  const byUser = Map.groupBy(playDates, (d) => d.userId);
+  return Object.fromEntries(
+    [...byUser].flatMap(([userId, days]) => {
+      const { current } = computeStreak(
+        days.map((d) => d.puzzleDate),
+        today,
+      );
+      return current > 0 ? [[userId, current]] : [];
+    }),
+  );
 }
 
 export async function getLeaderboard(
@@ -65,9 +82,10 @@ export async function getLeaderboard(
 ): Promise<LeaderboardView> {
   const group = await requireMembership(store, groupId, user);
   const { start, end } = periodRange(period, anchor);
-  const [members, scores] = await Promise.all([
+  const [members, scores, playDates] = await Promise.all([
     store.listMembers(group.id),
     store.listGroupScores(group.id, start, end),
+    store.listPlayDates(group.id),
   ]);
   const next = shiftPeriod(period, anchor, 1);
   return {
@@ -79,5 +97,6 @@ export async function getLeaderboard(
     previous: shiftPeriod(period, anchor, -1),
     next: next !== null && periodRange(period, next).start <= today ? next : null,
     members,
+    streaks: currentStreaks(playDates, today),
   };
 }

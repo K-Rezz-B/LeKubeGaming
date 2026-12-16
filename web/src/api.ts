@@ -91,6 +91,8 @@ export interface Leaderboard {
   previous: string | null;
   next: string | null;
   members: User[];
+  /** Série en cours par joueur (jours ouvrés) ; absent à zéro. */
+  streaks: Record<number, number>;
   overall: OverallRow[];
   perGame: Record<GameId, GameRow[]>;
 }
@@ -111,6 +113,86 @@ export interface GroupRecords {
 export interface BrokenRecord {
   game: GameId;
   scope: 'group' | 'personal';
+}
+
+export interface NewBadge {
+  id: string;
+  name: string;
+}
+
+export type BadgeFamily = 'regularity' | 'wins' | 'feats' | 'volume';
+
+export interface ProfileBadge {
+  id: string;
+  family: BadgeFamily;
+  name: string;
+  hint: string;
+  date: string | null;
+  progress: { value: number; target: number } | null;
+}
+
+export interface CurvePoint {
+  date: string;
+  points: number | null;
+  average: number;
+}
+
+export interface ProfileGame {
+  count: number;
+  average: number;
+  othersAverage: number | null;
+  record: Omit<RecordRow, 'player'>;
+}
+
+export interface DuelTally {
+  wins: number;
+  losses: number;
+  ties: number;
+}
+
+export interface Duel extends DuelTally {
+  opponent: User;
+  perGame: Partial<Record<GameId, DuelTally>>;
+}
+
+export interface Profile {
+  members: User[];
+  player: User;
+  streak: { current: number; best: number };
+  played: number;
+  daysPlayed: number;
+  daysWon: number;
+  average: number | null;
+  calendar: { date: string; state: 'won' | 'played' | 'missed' }[];
+  curve: CurvePoint[];
+  games: Partial<Record<GameId, ProfileGame>>;
+  strengths: GameId[];
+  weaknesses: GameId[];
+  badges: ProfileBadge[];
+  duels: Duel[];
+}
+
+export interface Highlight {
+  player: User;
+  game: GameId;
+  date: string;
+  display: string;
+  points: number;
+  average: number;
+}
+
+export interface Recap {
+  start: string;
+  end: string;
+  inProgress: boolean;
+  previous: string | null;
+  next: string | null;
+  standings: OverallRow[];
+  best: Highlight | null;
+  worst: Highlight | null;
+  comeback: { player: User; gain: number; total: number } | null;
+  records: (BrokenRecord & { player: User; display: string })[];
+  badges: { player: User; id: string; name: string; date: string }[];
 }
 
 export class ApiError extends Error {
@@ -191,12 +273,18 @@ export const api = {
 
   records: (groupId: number) => request<GroupRecords>('GET', `/api/groups/${groupId}/records`),
 
+  profile: (groupId: number, playerId: number) => request<Profile>('GET', `/api/groups/${groupId}/players/${playerId}`),
+
+  recap: (groupId: number, date: string | null) =>
+    request<Recap>('GET', `/api/groups/${groupId}/recap${date ? `?date=${enc(date)}` : ''}`),
+
   preview: (text: string) => request<{ items: AnalyzedItem[] }>('POST', '/api/scores/preview', { text }),
   submit: (text: string, groupId: number) =>
-    request<{ created: Score[]; rejected: AnalyzedItem[]; records: BrokenRecord[] }>('POST', '/api/scores', {
-      text,
-      groupId,
-    }),
+    request<{ created: Score[]; rejected: AnalyzedItem[]; records: BrokenRecord[]; badges: NewBadge[] }>(
+      'POST',
+      '/api/scores',
+      { text, groupId },
+    ),
   myScores: () => request<{ scores: Score[] }>('GET', '/api/me/scores'),
   deleteScore: (id: number) => request<void>('DELETE', `/api/scores/${id}`),
 };

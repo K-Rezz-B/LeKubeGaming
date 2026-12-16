@@ -220,6 +220,32 @@ describe('API — parcours complet', () => {
     const res = await post('/api/scores', { text, groupId }, alice);
     assert.equal(res.statusCode, 201);
     assert.deepEqual(res.json().records, [{ game: 'flagle', scope: 'personal' }]);
+    assert.deepEqual(
+      res.json().badges.map((b: { name: string }) => b.name),
+      ['Du premier coup', 'Sans faute'],
+    );
+  });
+
+  it('profil et récap : réservés aux membres, série au classement', async () => {
+    const { user } = (await get('/api/me', alice)).json();
+    const profileUrl = `/api/groups/${groupId}/players/${user.id}`;
+    const profile = (await get(profileUrl, bob)).json();
+    assert.equal(profile.player.name, 'Alice');
+    assert.deepEqual(profile.streak, { current: 2, best: 2 });
+    assert.equal(profile.duels[0].opponent.name, 'Bob');
+    assert.deepEqual((await get(`/api/groups/${groupId}/leaderboard`, bob)).json().streaks[user.id], 2);
+    assert.equal((await get(`/api/groups/${groupId}/players/9999`, bob)).statusCode, 404);
+
+    const recapUrl = `/api/groups/${groupId}/recap`;
+    const recap = (await get(recapUrl, bob)).json();
+    assert.deepEqual([recap.start, recap.inProgress, recap.previous, recap.next], ['2026-11-23', true, null, null]);
+    assert.equal((await get(`${recapUrl}?date=2026-02-30`, bob)).statusCode, 400);
+
+    const outsider = cookieOf(await post('/api/session', { name: 'Curieux' }));
+    for (const url of [profileUrl, recapUrl]) {
+      assert.equal((await get(url, outsider)).statusCode, 404);
+      assert.equal((await get(url)).statusCode, 401);
+    }
   });
 
   it('refuse un puzzle trop ancien ou futur', async () => {
@@ -281,7 +307,9 @@ describe('API — parcours complet', () => {
     assert.match(String(res.headers['content-security-policy']), /default-src 'self'/);
     assert.equal(res.headers['referrer-policy'], 'no-referrer');
 
-    assert.equal((await get(`/g/${groupId}/records`)).statusCode, 200);
+    for (const page of ['records', 'semaine', 'joueur/1']) {
+      assert.equal((await get(`/g/${groupId}/${page}`)).statusCode, 200);
+    }
     const page = await get(`/join/${inviteCode}`);
     assert.equal(page.statusCode, 200);
     assert.match(page.headers['content-type'] ?? '', /text\/html/);
