@@ -6,6 +6,7 @@ import { applyTheme, storedTheme, watchConnection } from './ui.js';
 import { renderJoin, renderLogin, renderProblem } from './views/access.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderFirstGroup, renderWelcome } from './views/home.js';
+import { renderRecords } from './views/records.js';
 
 // Thème appliqué avant tout rendu (le CSS par défaut est sombre).
 applyTheme(storedTheme());
@@ -46,6 +47,9 @@ async function route(): Promise<void> {
     if (!me) return ctx.navigate('/', { replace: true });
     return renderDashboard(ctx, Number(group[1]));
   }
+
+  const records = /^\/g\/(\d+)\/records$/.exec(path);
+  if (records?.[1]) return renderRecords(ctx, Number(records[1]));
 
   if (path !== '/') {
     return renderProblem(ctx, {

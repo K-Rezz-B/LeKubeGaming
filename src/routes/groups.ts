@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { isIsoDate, PERIODS } from '../domain/dates.ts';
 import { notFound } from '../domain/errors.ts';
 import { createGroup, getLeaderboard, joinByInvite, regenerateInvite } from '../services/groups.ts';
+import { getRecords } from '../services/records.ts';
 import { currentUser, groupDto, IdParams, InviteCodeSchema, today, type Deps } from './context.ts';
 
 const GroupBody = z.object({
@@ -35,6 +36,13 @@ export function registerGroupRoutes(app: FastifyInstance, deps: Deps): void {
     const { period, date } = LeaderboardQuery.parse(request.query);
     const day = today(deps);
     return getLeaderboard(deps.store, id, user, period, date ?? day, day);
+  });
+
+  /** Meilleur résultat de chaque membre dans chaque jeu, depuis le début. */
+  app.get('/api/groups/:id/records', async (request) => {
+    const user = await currentUser(deps, request);
+    const { id } = IdParams.parse(request.params);
+    return getRecords(deps.store, id, user, today(deps));
   });
 
   app.post('/api/groups/:id/invite', async (request) => {

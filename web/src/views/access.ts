@@ -118,3 +118,12 @@ export async function renderLogin(ctx: Ctx, token: string): Promise<void> {
     });
   }
 }
+
+/** Groupe inexistant, ou dont le joueur n'est pas membre. */
+export function renderGroupNotFound(ctx: Ctx): void {
+  renderProblem(ctx, {
+    mood: 'lost',
+    title: 'Groupe introuvable',
+    text: 'Ce groupe n’existe pas ou tu n’en fais pas partie. Pour le rejoindre, demande le lien d’invitation à un membre.',
+  });
+}

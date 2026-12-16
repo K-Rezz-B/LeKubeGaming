@@ -80,6 +80,13 @@ npm run verify    # format:check + lint (tsc) + build + tests — la même comma
 
 Le classement général additionne les points ; à points égaux dans un jeu, la métrique brute départage.
 
+### Records
+
+La page **Records** d'un groupe (`/g/<id>/records`) montre le meilleur résultat de chacun depuis le début, par jeu ou par
+joueur : points du jeu d'abord, métrique brute ensuite, ex aequo au même rang (le premier à l'avoir fait en tête). À la
+validation, un message signale un record personnel ou du groupe battu ; une égalité ou une première partie à un jeu
+n'annonce rien.
+
 ## Données
 
 - Tout est dans `data/leaderboard.json` (lisible, indenté). **Sauvegarder = copier ce fichier.**

@@ -53,12 +53,12 @@ interface Accumulator {
   bestDisplay: string;
 }
 
-function isBetter(game: GameId, a: number, b: number): boolean {
+export function isBetter(game: GameId, a: number, b: number): boolean {
   return GAMES[game].better === 'higher' ? a > b : a < b;
 }
 
 /** Classement « compétition » : ex aequo = même rang, le suivant saute (1, 1, 3). */
-function assignRanks<T>(sorted: T[], sameRank: (a: T, b: T) => boolean): number[] {
+export function assignRanks<T>(sorted: T[], sameRank: (a: T, b: T) => boolean): number[] {
   const ranks: number[] = [];
   sorted.forEach((item, i) => {
     const prev = sorted[i - 1];

@@ -1,4 +1,4 @@
-import { api, type AnalyzedItem } from '../api.js';
+import { api, type AnalyzedItem, type BrokenRecord } from '../api.js';
 import { gameById, type Ctx } from '../context.js';
 import { busy, canUseClipboardApi, errorText, formatShort, h, haptic, toast } from '../dom.js';
 import { icon } from '../icons.js';
@@ -32,8 +32,21 @@ function previewItem(ctx: Ctx, item: AnalyzedItem): HTMLElement {
   return h('li', { class: 'preview-item ok' }, head, h('span', { class: 'pts' }, `+${item.points ?? 0}`));
 }
 
+/** Annonce les records battus, avec un lien vers la page des records. */
+function announceRecords(ctx: Ctx, groupId: number, records: BrokenRecord[]): void {
+  const announce = (scope: BrokenRecord['scope'], label: string): void => {
+    const games = records.filter((r) => r.scope === scope).map((r) => gameById(ctx, r.game)?.name ?? r.game);
+    if (games.length === 0) return;
+    toast(`${label} : ${games.join(', ')}`, 'success', {
+      action: { label: 'Voir', run: () => ctx.navigate(`/g/${groupId}/records`) },
+    });
+  };
+  announce('personal', 'Ton record est battu');
+  announce('group', 'Nouveau record du groupe');
+}
+
 /** Carte « Coller mes résultats » : collage, aperçu en direct, validation. */
-export function submitPanel(ctx: Ctx, onSaved: () => Promise<void>): HTMLElement {
+export function submitPanel(ctx: Ctx, groupId: number, onSaved: () => Promise<void>): HTMLElement {
   const textarea = h('textarea', {
     rows: 5,
     spellcheck: false,
@@ -121,13 +134,14 @@ export function submitPanel(ctx: Ctx, onSaved: () => Promise<void>): HTMLElement
   submit.addEventListener('click', async () => {
     const restore = busy(submit, 'Enregistrement…');
     try {
-      const { created, rejected } = await api.submit(textarea.value);
+      const { created, rejected, records } = await api.submit(textarea.value, groupId);
       if (created.length > 0) {
         const total = created.reduce((sum, s) => sum + s.points, 0);
         haptic('success');
         toast(
           `${created.length} résultat${created.length > 1 ? 's' : ''} enregistré${created.length > 1 ? 's' : ''} · +${total} pts`,
         );
+        announceRecords(ctx, groupId, records);
       }
       restore();
       if (rejected.length === 0) {

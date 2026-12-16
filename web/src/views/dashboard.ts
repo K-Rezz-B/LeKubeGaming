@@ -3,7 +3,7 @@ import { rememberGroup, type Ctx } from '../context.js';
 import { countUp, errorText, h, haptic, mount, openDialog } from '../dom.js';
 import { kube } from '../icons.js';
 import { emptyState } from '../ui.js';
-import { renderProblem } from './access.js';
+import { renderGroupNotFound } from './access.js';
 import { topbar } from './layout.js';
 import { historyPanel, invitePanel, todayPanel } from './panels.js';
 import { gameCards, overallCard, periodBar } from './standings.js';
@@ -66,11 +66,7 @@ export async function renderDashboard(ctx: Ctx, groupId: number): Promise<void> 
     return;
   }
   if (!group) {
-    renderProblem(ctx, {
-      mood: 'lost',
-      title: 'Groupe introuvable',
-      text: 'Ce groupe n’existe pas ou tu n’en fais pas partie. Pour le rejoindre, demande le lien d’invitation à un membre.',
-    });
+    renderGroupNotFound(ctx);
     return;
   }
   rememberGroup(group.id);
@@ -80,7 +76,7 @@ export async function renderDashboard(ctx: Ctx, groupId: number): Promise<void> 
   let doneBefore: number | null = null;
 
   // Le panneau de saisie est créé une seule fois : un rechargement ne doit pas effacer un collage en cours.
-  const submit = submitPanel(ctx, () => reloadAll());
+  const submit = submitPanel(ctx, group.id, () => reloadAll());
   submit.classList.add('o-submit');
   const today = h('div', { class: 'slot o-today' });
   const invite = h('div', { class: 'slot o-invite' });

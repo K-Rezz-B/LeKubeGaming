@@ -95,6 +95,24 @@ export interface Leaderboard {
   perGame: Record<GameId, GameRow[]>;
 }
 
+export interface RecordRow {
+  rank: number;
+  player: User;
+  display: string;
+  points: number;
+  date: string;
+}
+
+export interface GroupRecords {
+  members: User[];
+  perGame: Record<GameId, RecordRow[]>;
+}
+
+export interface BrokenRecord {
+  game: GameId;
+  scope: 'group' | 'personal';
+}
+
 export class ApiError extends Error {
   override readonly name = 'ApiError';
   readonly status: number;
@@ -171,8 +189,14 @@ export const api = {
       `/api/groups/${groupId}/leaderboard?period=${period}${date ? `&date=${enc(date)}` : ''}`,
     ),
 
+  records: (groupId: number) => request<GroupRecords>('GET', `/api/groups/${groupId}/records`),
+
   preview: (text: string) => request<{ items: AnalyzedItem[] }>('POST', '/api/scores/preview', { text }),
-  submit: (text: string) => request<{ created: Score[]; rejected: AnalyzedItem[] }>('POST', '/api/scores', { text }),
+  submit: (text: string, groupId: number) =>
+    request<{ created: Score[]; rejected: AnalyzedItem[]; records: BrokenRecord[] }>('POST', '/api/scores', {
+      text,
+      groupId,
+    }),
   myScores: () => request<{ scores: Score[] }>('GET', '/api/me/scores'),
   deleteScore: (id: number) => request<void>('DELETE', `/api/scores/${id}`),
 };

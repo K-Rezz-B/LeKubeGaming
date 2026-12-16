@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { AppError, notFound } from '../domain/errors.ts';
+import { brokenRecords } from '../domain/records.ts';
+import { allGroupScores } from '../services/records.ts';
 import { analyzeShares, submitShares } from '../services/scores.ts';
 import { analyzedDto, currentUser, IdParams, scoreDto, today, type Deps } from './context.ts';
 
@@ -10,6 +12,11 @@ const ShareBody = z.object({
     .trim()
     .min(1, { error: 'Colle le texte de partage d’un jeu.' })
     .max(5000, { error: 'Texte trop long (5 000 caractères max).' }),
+});
+
+const SubmitBody = ShareBody.extend({
+  /** Groupe ouvert à l'écran, pour annoncer les records battus (le score, lui, compte dans tous les groupes). */
+  groupId: z.number().int().positive().optional(),
 });
 
 const nothingRecognized = (): AppError =>
@@ -31,16 +38,20 @@ export function registerScoreRoutes(app: FastifyInstance, deps: Deps): void {
 
   app.post('/api/scores', async (request, reply) => {
     const user = await currentUser(deps, request);
-    const { text } = ShareBody.parse(request.body);
+    const { text, groupId } = SubmitBody.parse(request.body);
+    // Lu avant l'écriture : les records se comparent à l'état d'avant.
+    const before = groupId === undefined ? [] : await allGroupScores(deps.store, groupId, user, today(deps));
     const { created, rejected } = await submitShares(deps.store, user.id, text, today(deps), deps.clock());
     if (created.length === 0 && rejected.length === 0) throw nothingRecognized();
     request.log.info(
       { userId: user.id, created: created.map((s) => s.game), rejected: rejected.length },
       'résultats postés',
     );
-    return reply
-      .status(created.length > 0 ? 201 : 200)
-      .send({ created: created.map(scoreDto), rejected: rejected.map(analyzedDto) });
+    return reply.status(created.length > 0 ? 201 : 200).send({
+      created: created.map(scoreDto),
+      rejected: rejected.map(analyzedDto),
+      records: brokenRecords(user.id, before, created),
+    });
   });
 
   app.delete('/api/scores/:id', async (request, reply) => {

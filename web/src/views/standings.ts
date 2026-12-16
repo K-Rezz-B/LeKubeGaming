@@ -11,7 +11,7 @@ const PERIOD_TABS: readonly [Period, string][] = [
   ['all', 'Tout'],
 ];
 
-function rankBadge(rank: number | null): HTMLElement {
+export function rankBadge(rank: number | null): HTMLElement {
   if (rank === null) return h('span', { class: 'rank none', 'aria-label': 'Pas classé' }, '–');
   return h('span', { class: `rank r${rank}` }, String(rank));
 }

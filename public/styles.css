@@ -518,6 +518,32 @@ textarea {
   fill: color-mix(in srgb, var(--text) 32%, var(--bg));
 }
 
+/* Pages du groupe */
+.topnav {
+  display: flex;
+  gap: 4px;
+  margin-right: auto;
+}
+.topnav a {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--r-md);
+  color: var(--text-2);
+  text-decoration: none;
+  transition:
+    background-color var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+.topnav a:hover {
+  color: var(--text);
+}
+.topnav a[aria-current] {
+  color: var(--text);
+  background: var(--raised);
+}
+
 /* Menus (<details>) */
 .menu {
   position: relative;
@@ -1329,6 +1355,100 @@ html.light .seg.active {
   padding-top: 4px;
 }
 
+/* Records */
+.records-page {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 24px 24px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.records-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.game-grid.flush {
+  border-top: 0;
+  margin-top: -20px;
+}
+.game-head h2 {
+  font-size: 14px;
+}
+.record {
+  font-family: var(--mono);
+  text-align: right;
+}
+.mini-board.records li {
+  grid-template-columns: 26px minmax(0, 1fr) auto minmax(60px, auto);
+}
+.mini-board.records .meta {
+  text-align: right;
+}
+.player-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.player-menu {
+  min-width: 0;
+  margin-left: -8px;
+}
+.player-name {
+  font-size: 15px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-panel.scroll {
+  max-height: 320px;
+  overflow-y: auto;
+}
+.firsts {
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.firsts strong {
+  font-family: var(--mono);
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--accent-text);
+}
+.player-records {
+  list-style: none;
+  margin: 0 -20px -20px;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.player-records li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto 88px 32px;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 4px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.player-records li:last-child {
+  border-bottom: 0;
+}
+.player-records .meta,
+.player-records .place {
+  text-align: right;
+}
+.player-records .none .record {
+  grid-column: 3 / -1;
+  font-family: var(--font);
+  font-size: 13px;
+  color: var(--text-3);
+}
+
 /* Saisie des résultats */
 .submit-card {
   display: flex;
@@ -1950,6 +2070,46 @@ html.light .toast {
   .topbar-inner {
     padding: 0 12px;
   }
+  /* Les pages du groupe passent sur une seconde ligne. */
+  .topbar-inner:has(.topnav) {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .topnav {
+    order: 3;
+    width: 100%;
+  }
+  .topnav a {
+    flex: 1;
+    height: 40px;
+    justify-content: center;
+  }
+  .records-page {
+    padding: 16px 16px 48px;
+  }
+  .records-tabs {
+    width: 100%;
+  }
+  .player-records {
+    margin: 0 -16px -16px;
+  }
+  .player-records li {
+    grid-template-columns: 28px minmax(0, 1fr) auto 28px;
+    gap: 0 12px;
+    padding: 8px 16px;
+  }
+  .player-records .meta {
+    grid-column: 2 / 4;
+    grid-row: 2;
+    text-align: left;
+  }
+  .player-records .place {
+    grid-column: 4;
+    grid-row: 1;
+  }
   .brand span {
     display: none;
   }
@@ -1971,6 +2131,9 @@ html.light .toast {
   .game-grid {
     grid-template-columns: minmax(0, 1fr);
     margin: 0 -16px;
+  }
+  .game-grid.flush {
+    margin-top: -16px;
   }
   .game-block {
     padding: 16px;
@@ -2060,6 +2223,15 @@ html.light .toast {
     grid-template-columns: 26px minmax(0, 1fr) 36px;
     padding-top: 6px;
     padding-bottom: 6px;
+  }
+  .mini-board.records li {
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+    row-gap: 0;
+  }
+  .mini-board.records .meta {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    text-align: left;
   }
   .mini-board .res {
     grid-column: 2;

@@ -32,7 +32,7 @@ export function brand(): HTMLElement {
 }
 
 /** Ferme un menu <details> quand on clique ailleurs ou qu'on appuie sur Échap. */
-function dismissable(menu: HTMLDetailsElement): HTMLDetailsElement {
+export function dismissable(menu: HTMLDetailsElement): HTMLDetailsElement {
   const onDoc = (event: Event): void => {
     if (!menu.isConnected) {
       document.removeEventListener('click', onDoc);
@@ -59,8 +59,29 @@ function menuItem(label: string, iconName: IconName, run: () => void, danger = f
   );
 }
 
-/** Barre du haut : marque, sélecteur de groupe, thème, menu du joueur. */
-export function topbar(ctx: Ctx, activeGroupId: number | null = null): HTMLElement {
+export type GroupPage = 'board' | 'records';
+
+const GROUP_PAGES: Readonly<Record<GroupPage, { label: string; suffix: string }>> = {
+  board: { label: 'Classement', suffix: '' },
+  records: { label: 'Records', suffix: '/records' },
+};
+
+function groupNav(groupId: number, current: GroupPage): HTMLElement {
+  const link = (page: GroupPage): HTMLElement =>
+    h(
+      'a',
+      {
+        href: `/g/${groupId}${GROUP_PAGES[page].suffix}`,
+        'data-link': true,
+        'aria-current': page === current ? 'page' : null,
+      },
+      GROUP_PAGES[page].label,
+    );
+  return h('nav', { class: 'topnav', 'aria-label': 'Pages du groupe' }, link('board'), link('records'));
+}
+
+/** Barre du haut : marque, sélecteur de groupe, pages du groupe, thème, menu du joueur. */
+export function topbar(ctx: Ctx, activeGroupId: number | null = null, page: GroupPage = 'board'): HTMLElement {
   const me = ctx.me;
   const left = h('div', { class: 'topbar-left' }, brand());
   const right = h('div', { class: 'topbar-right' }, themeToggle());
@@ -89,7 +110,8 @@ export function topbar(ctx: Ctx, activeGroupId: number | null = null): HTMLEleme
               'a',
               {
                 class: g.id === activeGroupId ? 'menu-item current' : 'menu-item',
-                href: `/g/${g.id}`,
+                // Changer de groupe garde la page ouverte.
+                href: `/g/${g.id}${GROUP_PAGES[page].suffix}`,
                 'data-link': true,
                 role: 'menuitem',
                 'aria-current': g.id === activeGroupId ? 'page' : null,
@@ -109,6 +131,7 @@ export function topbar(ctx: Ctx, activeGroupId: number | null = null): HTMLEleme
       ),
     );
     left.append(groupMenu);
+    if (active) left.after(groupNav(active.id, page));
   }
 
   const userMenu: HTMLDetailsElement = dismissable(

@@ -189,6 +189,39 @@ describe('API — parcours complet', () => {
     assert.equal(week.overall[0].total, 702);
   });
 
+  it('records : meilleur résultat de chacun, réservé aux membres', async () => {
+    const url = `/api/groups/${groupId}/records`;
+    const { members, perGame } = (await get(url, bob)).json();
+    assert.equal(members.length, 2);
+    assert.deepEqual(
+      perGame.flagle.map((r: { player: { name: string }; display: string; date: string; rank: number }) => [
+        r.player.name,
+        r.display,
+        r.date,
+        r.rank,
+      ]),
+      [
+        ['Bob', '1/6', '2026-11-25', 1],
+        ['Alice', '2/6', '2026-11-25', 2],
+      ],
+    );
+    const outsider = cookieOf(await post('/api/session', { name: 'Intrus' }));
+    assert.equal((await get(url, outsider)).statusCode, 404);
+    assert.equal((await get(url)).statusCode, 401);
+  });
+
+  it('annonce un record battu dans le groupe ouvert ; groupe étranger refusé sans rien écrire', async () => {
+    const text = 'Flagle #1715 - 1/6 🏁\n🟩🟩🟩🟩🟩';
+    const outsider = cookieOf(await post('/api/session', { name: 'Intruse' }));
+    assert.equal((await post('/api/scores', { text, groupId }, outsider)).statusCode, 404);
+    assert.equal((await get('/api/me/scores', outsider)).json().scores.length, 0);
+
+    // Alice avait 2/6, Bob 1/6 : elle bat son record et égale celui du groupe.
+    const res = await post('/api/scores', { text, groupId }, alice);
+    assert.equal(res.statusCode, 201);
+    assert.deepEqual(res.json().records, [{ game: 'flagle', scope: 'personal' }]);
+  });
+
   it('refuse un puzzle trop ancien ou futur', async () => {
     const res = await post('/api/scores/preview', { text: 'Flagle #1700 - 3/6 🏁\n\nFlagle #1730 - 3/6 🏁' }, bob);
     const [old, future] = res.json().items;
@@ -248,6 +281,7 @@ describe('API — parcours complet', () => {
     assert.match(String(res.headers['content-security-policy']), /default-src 'self'/);
     assert.equal(res.headers['referrer-policy'], 'no-referrer');
 
+    assert.equal((await get(`/g/${groupId}/records`)).statusCode, 200);
     const page = await get(`/join/${inviteCode}`);
     assert.equal(page.statusCode, 200);
     assert.match(page.headers['content-type'] ?? '', /text\/html/);
