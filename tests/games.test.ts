@@ -65,12 +65,29 @@ describe('parseurs des textes de partage', () => {
     assert.equal(GAMES.roadle.points(r.value, r.details), 100);
   });
 
+  it('Roadle : accepte les autres arrivées de l’édition France (partage réel du 2026-12-17)', () => {
+    const text =
+      'Roadle n°33 · Pau → Marseille\n🚗 225 / 655 km, à 430 km de Marseille, après Foix\n⬜🟧🟧🟥🟥⬛🟥\nhttps://roadle.app/?s=share#f=abcd1234';
+    const r = GAMES.roadle.parse(text);
+    assert.equal(r.puzzleDate, '2026-12-17');
+    assert.equal(r.display, '225 / 655 km');
+    assert.equal(r.details.route, 'Pau → Marseille');
+    assert.equal(r.details.grid, '⬜🟧🟧🟥🟥⬛🟥');
+    assert.equal(GAMES.roadle.points(r.value, r.details), 34);
+    // Sans le lien, l'arrivée suffit.
+    assert.equal(GAMES.roadle.parse('Roadle n°33 · Lille → Lyon\n🚗 10 / 690 km').details.route, 'Lille → Lyon');
+  });
+
   it('Roadle : refuse une partie rejouée et une autre édition que la France', () => {
     assert.throws(
       () => GAMES.roadle.parse('Roadle n°9 (rejouée) · Lille → Paris\n🚗 100 / 220 km, à 120 km de Paris'),
       /Partie rejouée/,
     );
     assert.throws(() => GAMES.roadle.parse('Roadle n°3 · Milano → Roma\n🚗 300 / 570 km'), /édition France/);
+    assert.throws(
+      () => GAMES.roadle.parse('Roadle n°3 · Milano → Roma\n🚗 300 / 570 km\nhttps://roadle.app/italy/?s=share'),
+      /édition France/,
+    );
   });
 
   it('DailyGeo Pays : essais en chiffres gras, date tirée du lien, top %', () => {

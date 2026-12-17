@@ -142,8 +142,8 @@ copier. Une carte l'annonce sur le classement jusqu'à ce qu'elle soit ouverte o
 - Travle : seule la carte du monde (`#travle #N`) compte ; les autres cartes (`#travle_usa`…) sont ignorées.
 - Un résultat est accepté jusqu'à **7 jours** après le puzzle, et refusé s'il est daté du futur (au-delà de J+1).
 - « Aujourd'hui » et le découpage semaine (lundi → dimanche) / mois suivent `APP_TIMEZONE` (Europe/Paris par défaut).
-- **Roadle** : seule l'édition France (arrivée à Paris) est acceptée, les autres pays ont leur propre numérotation. Les
-  routes rejouées (« rejouée ») sont refusées, comme dans le jeu (hors classement).
+- **Roadle** : seule l'édition France est acceptée (lien `roadle.app/` sans nom de pays ; sans lien, arrivée à Paris, Lyon ou
+  Marseille), les autres pays ont leur propre numérotation. Les routes rejouées (« rejouée ») sont refusées, comme dans le jeu (hors classement).
 - **DailyGeo Pays** : la date vient du lien (`?s=countries-AAAAMMJJ-…`), qui doit donc être collé avec le texte. Le
   barème reprend celui de la ligue DailyGeo (8 pts au 1er essai, −1 par essai) ramené sur 100. Le mode Capitales n'est
   pas pris en compte.

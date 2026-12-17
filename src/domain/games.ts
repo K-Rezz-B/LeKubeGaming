@@ -259,6 +259,15 @@ const fermi: GameDefinition = {
   },
 };
 
+/** Arrivées de l'édition France (code du jeu, décembre 2026), pour un texte collé sans son lien. */
+const ROADLE_FRANCE_ENDS = ['paris', 'lyon', 'marseille'];
+
+/** Le lien dit le pays : `roadle.app/` = France, `roadle.app/italy/` = Italie. Sans lien, on se fie à l'arrivée. */
+function isRoadleFrance(block: string, destination: string): boolean {
+  const link = /roadle\.app(?:\/([a-z]+))?/i.exec(block);
+  return link ? link[1] === undefined : ROADLE_FRANCE_ENDS.includes(destination.toLowerCase());
+}
+
 const roadle: GameDefinition = {
   id: 'roadle',
   name: 'Roadle',
@@ -271,13 +280,14 @@ const roadle: GameDefinition = {
     const head = requireMatch(
       /roadle\s*n[°º]\s*(\d+)(\s*\(rejou[ée]e\))?\s*[·•|:–—-]\s*([^\n]*?)\s*(?:→|->)\s*([^\n]+?)\s*$/im,
       block,
-      'En-tête « Roadle n°<n> · <départ> → Paris » introuvable.',
+      'En-tête « Roadle n°<n> · <départ> → <arrivée> » introuvable.',
     );
     // Roadle compte une seule partie par jour : une route rejouée est « hors classement ».
     if (head[2]) throw new ShareParseError('Partie rejouée : hors classement.');
     // Chaque pays a sa propre numérotation : un autre pays donnerait une date fausse.
-    if ((head[4] ?? '').toLowerCase() !== 'paris') {
-      throw new ShareParseError('Seule l’édition France de Roadle (arrivée à Paris) est prise en compte.');
+    const destination = head[4] ?? '';
+    if (!isRoadleFrance(block, destination)) {
+      throw new ShareParseError('Seule l’édition France de Roadle (roadle.app, sans nom de pays) est prise en compte.');
     }
     const number = Number(head[1]);
     const d = requireMatch(/(\d+)\s*\/\s*(\d+)\s*km\b/i, block, 'Distance « X / Y km » introuvable.');
@@ -285,7 +295,7 @@ const roadle: GameDefinition = {
     const total = Number(d[2]);
     if (!(total > 0) || km > total) throw new ShareParseError('Distance Roadle incohérente.');
 
-    const details: Details = { km, total, route: `${head[3] ?? ''} → Paris` };
+    const details: Details = { km, total, route: `${head[3] ?? ''} → ${destination}` };
     const grid = gridLines(block)[0];
     if (grid) details.grid = grid;
 
